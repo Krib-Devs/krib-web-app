@@ -4,7 +4,7 @@ function App() {
 
   return (
     <>
-      <h1>Welcome To Krib Frontend</h1>
+      <h1>Welcome To Krib Frontend hans</h1>
     </>
   )
 }
