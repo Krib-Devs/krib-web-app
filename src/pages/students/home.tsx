@@ -4,6 +4,7 @@ import { Star, MapPin, Home as HomeIcon, BedDouble, Users, ShowerHead, Building,
 import COLOR from '../../../constants/color'
 import Header from '../../components/student/header'
 import Sidebar from '../../components/student/sidebar'
+import ImageCarousel from '../../components/ImageCarousel'
 
 const FEATURED_HOSTELS = [
   {
@@ -232,6 +233,17 @@ function Home() {
               <p className="mx-auto mt-4 max-w-xl text-base text-gray-600 sm:text-lg">
                 Browse verified hostels near your university. Compare prices, check amenities, and book securely — all in one place.
               </p>
+              {/* Image carousel */}
+              <div className="mx-auto mt-8 max-w-4xl">
+                <ImageCarousel
+                  images={[
+                    'https://images.unsplash.com/photo-1560448204-e02f11c3d0e2?q=80&w=1400&auto=format&fit=crop&ixlib=rb-4.0.3&s=1',
+                    'https://images.unsplash.com/photo-1505691723518-36a9b3f4ee57?q=80&w=1400&auto=format&fit=crop&ixlib=rb-4.0.3&s=2',
+                    'https://images.unsplash.com/photo-1502672260266-1c1ef2d93688?q=80&w=1400&auto=format&fit=crop&ixlib=rb-4.0.3&s=3'
+                  ]}
+                  interval={4500}
+                />
+              </div>
             </div>
 
             {/* Search form */}
