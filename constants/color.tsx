@@ -1,7 +1,8 @@
-const COLOR: object = {
-    PRIMARY: "#000000",
-    SECONDARY: "#FFFFFF",
-    TEXT: "#000000"
+const COLOR = {
+    PRIMARY: "#FF400D",
+    SECONDARY: "#fff5f3",
+    TEXT: "#000000",
+    WHITE: "#ffffff",
 
 }
 

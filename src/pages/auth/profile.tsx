@@ -1,0 +1,355 @@
+import { useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { Check, Camera, User, Calendar, Lock, Pencil, MapPin, GraduationCap, Home as HomeIcon } from 'lucide-react'
+import COLOR from '../../../constants/color'
+import Header from '../../components/student/header'
+import Sidebar from '../../components/student/sidebar'
+
+const MOCK_BOOKINGS = [
+  { id: 'B001', hostel: 'Greenfield Hostel', location: 'Near University of Ghana, Legon', status: 'active', price: 850, duration: '3 months', moveIn: '2025-08-01', moveOut: '2025-10-31' },
+  { id: 'B002', hostel: 'Prime Lodge', location: 'Madina, Accra', status: 'completed', price: 620, duration: '6 months', moveIn: '2025-01-01', moveOut: '2025-06-30' },
+  { id: 'B003', hostel: 'Campus View Suites', location: 'Ayeduase, Kumasi', status: 'pending', price: 1100, duration: '1 month', moveIn: '2025-09-01', moveOut: '2025-09-30' },
+]
+
+const STATUS_CONFIG: Record<string, { label: string; color: string; bg: string }> = {
+  active:    { label: 'Active',    color: '#10B981', bg: '#ECFDF5' },
+  completed: { label: 'Completed', color: '#6B7280', bg: '#F3F4F6' },
+  pending:   { label: 'Pending',   color: '#F59E0B', bg: '#FFFBEB' },
+  cancelled: { label: 'Cancelled', color: '#EF4444', bg: '#FEF2F2' },
+}
+
+function Profile() {
+  const navigate = useNavigate()
+  const [sidebarOpen, setSidebarOpen] = useState(false)
+  const [activeTab, setActiveTab] = useState<'profile' | 'bookings' | 'security'>('profile')
+  const [isEditing, setIsEditing] = useState(false)
+  const [isSaving, setIsSaving] = useState(false)
+  const [savedSuccess, setSavedSuccess] = useState(false)
+
+  const [profile, setProfile] = useState({
+    name: 'Student User',
+    email: 'student@krib.app',
+    phone: '+233 24 000 1234',
+    university: 'University of Ghana, Legon',
+    program: 'Computer Science',
+    level: '300',
+  })
+
+  const [editData, setEditData] = useState({ ...profile })
+
+  const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
+    const { name, value } = e.target
+    setEditData(prev => ({ ...prev, [name]: value }))
+  }
+
+  const handleSave = async () => {
+    setIsSaving(true)
+    await new Promise(r => setTimeout(r, 1200))
+    setProfile(editData)
+    setIsSaving(false)
+    setIsEditing(false)
+    setSavedSuccess(true)
+    setTimeout(() => setSavedSuccess(false), 3000)
+  }
+
+  const handleCancel = () => {
+    setEditData({ ...profile })
+    setIsEditing(false)
+  }
+
+  return (
+    <>
+      <style>{`
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap');
+        * { font-family: 'Inter', sans-serif; box-sizing: border-box; }
+        input:focus, select:focus { outline: none; }
+        @keyframes slideUp { 0% { opacity: 0; transform: translateY(12px); } 100% { opacity: 1; transform: translateY(0); } }
+        @keyframes toastIn { 0% { opacity: 0; transform: translateY(20px) scale(0.95); } 100% { opacity: 1; transform: translateY(0) scale(1); } }
+        .tab-content { animation: slideUp 0.3s ease-out both; }
+        .toast { animation: toastIn 0.3s cubic-bezier(0.34,1.56,0.64,1) both; }
+      `}</style>
+
+      <div className="min-h-screen" style={{ backgroundColor: '#F9FAFB' }}>
+        <Header onMenuToggle={() => setSidebarOpen(true)} />
+        <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
+
+        {/* Success toast */}
+        {savedSuccess && (
+          <div className="toast fixed bottom-6 left-1/2 z-50 -translate-x-1/2 flex items-center gap-2 rounded-2xl bg-green-600 px-5 py-3 text-white shadow-xl">
+            <Check size={16} strokeWidth={2.5} />
+            <span className="text-sm font-bold">Profile updated successfully!</span>
+          </div>
+        )}
+
+        {/* Page header */}
+        <div
+          className="px-4 pb-16 pt-8 sm:px-6 lg:px-8"
+          style={{ background: `linear-gradient(135deg, ${COLOR.SECONDARY} 0%, white 100%)` }}
+        >
+          <div className="mx-auto max-w-3xl">
+            <div className="flex items-center gap-5">
+              {/* Avatar */}
+              <div className="relative">
+                <div
+                  className="flex h-20 w-20 items-center justify-center rounded-3xl text-3xl font-black text-white shadow-lg"
+                  style={{ backgroundColor: COLOR.PRIMARY }}
+                >
+                  {profile.name.charAt(0)}
+                </div>
+                <button
+                  id="change-avatar-btn"
+                  className="absolute -bottom-1 -right-1 flex h-7 w-7 items-center justify-center rounded-full border-2 border-white bg-gray-700 text-white shadow"
+                >
+                  <Camera size={11} strokeWidth={2.5} />
+                </button>
+              </div>
+
+              <div>
+                <h1 className="text-2xl font-black text-gray-900">{profile.name}</h1>
+                <p className="text-sm text-gray-500">{profile.email}</p>
+                <div className="mt-1.5 flex items-center gap-2">
+                  <span className="inline-flex items-center gap-1 rounded-full border border-orange-100 bg-white px-2.5 py-0.5 text-xs font-semibold text-orange-600 shadow-sm">
+                    <GraduationCap size={12} /> {profile.university.split(',')[0]}
+                  </span>
+                  <span className="rounded-full border border-gray-200 bg-white px-2.5 py-0.5 text-xs font-semibold text-gray-600 shadow-sm">
+                    Level {profile.level}
+                  </span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div className="mx-auto -mt-10 max-w-3xl px-4 pb-16 sm:px-6 lg:px-8">
+          {/* Tabs */}
+          <div className="mb-6 overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-sm">
+            <div className="flex">
+              {[
+                { key: 'profile', label: 'Profile', icon: <User size={16} /> },
+                { key: 'bookings', label: 'My Bookings', icon: <Calendar size={16} /> },
+                { key: 'security', label: 'Security', icon: <Lock size={16} /> },
+              ].map(tab => (
+                <button
+                  key={tab.key}
+                  id={`profile-tab-${tab.key}`}
+                  onClick={() => setActiveTab(tab.key as typeof activeTab)}
+                  className="flex flex-1 items-center justify-center gap-2 py-3.5 text-xs font-bold transition-all sm:text-sm"
+                  style={{
+                    color: activeTab === tab.key ? COLOR.PRIMARY : '#6B7280',
+                    borderBottom: activeTab === tab.key ? `2px solid ${COLOR.PRIMARY}` : '2px solid transparent',
+                  }}
+                >
+                  {tab.icon}
+                  <span className="hidden sm:inline">{tab.label}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Profile Tab */}
+          {activeTab === 'profile' && (
+            <div className="tab-content overflow-hidden rounded-3xl border border-gray-100 bg-white shadow-sm">
+              <div className="flex items-center justify-between border-b border-gray-100 px-6 py-4">
+                <h2 className="font-bold text-gray-900">Personal Information</h2>
+                {!isEditing ? (
+                  <button
+                    id="edit-profile-btn"
+                    onClick={() => setIsEditing(true)}
+                    className="flex items-center gap-1.5 rounded-xl border border-gray-200 px-4 py-2 text-sm font-semibold text-gray-600 hover:border-gray-300 hover:bg-gray-50 transition-colors"
+                  >
+                    <Pencil size={14} strokeWidth={2.2} />
+                    Edit
+                  </button>
+                ) : (
+                  <div className="flex gap-2">
+                    <button onClick={handleCancel} className="rounded-xl border border-gray-200 px-4 py-2 text-sm font-semibold text-gray-600 hover:bg-gray-50 transition-colors">Cancel</button>
+                    <button
+                      id="save-profile-btn"
+                      onClick={handleSave}
+                      disabled={isSaving}
+                      className="flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-bold text-white shadow transition-all hover:opacity-90 disabled:opacity-70"
+                      style={{ backgroundColor: COLOR.PRIMARY }}
+                    >
+                      {isSaving && <svg className="h-3.5 w-3.5 animate-spin" viewBox="0 0 100 101" fill="none"><path d="M100 50.59C100 78.2 77.61 100.59 50 100.59C22.39 100.59 0 78.2 0 50.59C0 22.98 22.39.59 50 .59C77.61.59 100 22.98 100 50.59ZM9.08 50.59C9.08 73.19 27.4 91.51 50 91.51C72.6 91.51 90.92 73.19 90.92 50.59C90.92 27.99 72.6 9.67 50 9.67C27.4 9.67 9.08 27.99 9.08 50.59Z" fill="currentColor" opacity=".3" /><path d="M93.97 39.04C96.39 38.4 97.86 35.91 97.01 33.55C95.29 28.82 92.87 24.37 89.82 20.35C85.85 15.12 80.88 10.72 75.21 7.41C69.54 4.1 63.28 1.94 56.77 1.05C51.77.37 46.7.45 41.73 1.28C39.26 1.69 37.81 4.2 38.45 6.62C39.09 9.05 41.57 10.47 44.05 10.11C47.85 9.55 51.72 9.53 55.54 10.05C60.86 10.78 65.99 12.55 70.63 15.26C75.27 17.96 79.33 21.56 82.58 25.84C84.92 28.91 86.8 32.29 88.18 35.88C89.08 38.22 91.54 39.68 93.97 39.04Z" fill="currentColor" /></svg>}
+                      Save Changes
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              <div className="grid gap-5 p-6 sm:grid-cols-2">
+                {[
+                  { label: 'Full Name', name: 'name', type: 'text', placeholder: 'John Doe' },
+                  { label: 'Email Address', name: 'email', type: 'email', placeholder: 'you@example.com' },
+                  { label: 'Phone Number', name: 'phone', type: 'tel', placeholder: '+233 24 000 0000' },
+                  { label: 'University', name: 'university', type: 'text', placeholder: 'Your university' },
+                  { label: 'Program', name: 'program', type: 'text', placeholder: 'e.g. Computer Science' },
+                ].map(field => (
+                  <div key={field.name}>
+                    <label className="block text-sm font-semibold text-gray-700 mb-1.5">{field.label}</label>
+                    {isEditing ? (
+                      <input
+                        type={field.type}
+                        name={field.name}
+                        id={`profile-${field.name}`}
+                        value={editData[field.name as keyof typeof editData]}
+                        onChange={handleChange}
+                        placeholder={field.placeholder}
+                        className="w-full rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm text-gray-900 transition-all focus:border-orange-400 focus:ring-2 focus:ring-orange-100 hover:border-gray-300"
+                      />
+                    ) : (
+                      <p className="rounded-xl border border-gray-100 bg-gray-50 px-4 py-2.5 text-sm text-gray-800">
+                        {profile[field.name as keyof typeof profile] || '—'}
+                      </p>
+                    )}
+                  </div>
+                ))}
+
+                <div>
+                  <label className="block text-sm font-semibold text-gray-700 mb-1.5">Level</label>
+                  {isEditing ? (
+                    <select
+                      name="level"
+                      id="profile-level"
+                      value={editData.level}
+                      onChange={handleChange}
+                      className="w-full rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm text-gray-900 focus:border-orange-400 focus:ring-2 focus:ring-orange-100"
+                    >
+                      {['100', '200', '300', '400', '500', 'Graduate'].map(l => (
+                        <option key={l} value={l}>Level {l}</option>
+                      ))}
+                    </select>
+                  ) : (
+                    <p className="rounded-xl border border-gray-100 bg-gray-50 px-4 py-2.5 text-sm text-gray-800">
+                      Level {profile.level}
+                    </p>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Bookings Tab */}
+          {activeTab === 'bookings' && (
+            <div className="tab-content space-y-4">
+              <div className="flex items-center justify-between">
+                <h2 className="font-bold text-gray-900">My Bookings</h2>
+                <button
+                  id="browse-more-btn"
+                  onClick={() => navigate('/browse')}
+                  className="text-sm font-bold hover:underline"
+                  style={{ color: COLOR.PRIMARY }}
+                >
+                  Browse more →
+                </button>
+              </div>
+
+              {MOCK_BOOKINGS.map(booking => {
+                const config = STATUS_CONFIG[booking.status]
+                return (
+                  <div key={booking.id} className="overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-sm">
+                    <div className="flex items-start justify-between p-5">
+                      <div className="flex items-start gap-4">
+                        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl text-gray-400" style={{ backgroundColor: `${COLOR.PRIMARY}10` }}>
+                          <HomeIcon size={24} strokeWidth={1.5} />
+                        </div>
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <h3 className="font-bold text-gray-900">{booking.hostel}</h3>
+                            <span className="rounded-full px-2.5 py-0.5 text-xs font-bold" style={{ backgroundColor: config.bg, color: config.color }}>
+                              {config.label}
+                            </span>
+                          </div>
+                          <p className="mt-0.5 flex items-center gap-1 text-xs text-gray-500">
+                            <MapPin size={10} strokeWidth={2.5} />
+                            {booking.location}
+                          </p>
+                          <div className="mt-2 flex flex-wrap gap-2 text-xs text-gray-500">
+                            <span className="flex items-center gap-1">
+                              <Calendar size={10} strokeWidth={2.5} />
+                              {booking.moveIn} → {booking.moveOut}
+                            </span>
+                            <span>· {booking.duration}</span>
+                          </div>
+                        </div>
+                      </div>
+                      <div className="text-right shrink-0 ml-4">
+                        <p className="text-base font-black" style={{ color: COLOR.PRIMARY }}>GH₵{booking.price.toLocaleString()}</p>
+                        <p className="text-xs text-gray-400">per month</p>
+                        <p className="mt-0.5 text-xs text-gray-400">Ref: {booking.id}</p>
+                      </div>
+                    </div>
+                    {booking.status === 'active' && (
+                      <div className="flex gap-2 border-t border-gray-100 px-5 py-3">
+                        <button className="flex-1 rounded-xl border border-gray-200 py-2 text-xs font-semibold text-gray-600 hover:bg-gray-50 transition-colors">
+                          View Receipt
+                        </button>
+                        <button className="flex-1 rounded-xl py-2 text-xs font-semibold text-white transition-all hover:opacity-90" style={{ backgroundColor: COLOR.PRIMARY }}>
+                          Contact Caretaker
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                )
+              })}
+            </div>
+          )}
+
+          {/* Security Tab */}
+          {activeTab === 'security' && (
+            <div className="tab-content space-y-4">
+              <div className="overflow-hidden rounded-3xl border border-gray-100 bg-white shadow-sm">
+                <div className="border-b border-gray-100 px-6 py-4">
+                  <h2 className="font-bold text-gray-900">Change Password</h2>
+                </div>
+                <form className="space-y-4 p-6" onSubmit={e => e.preventDefault()}>
+                  {[
+                    { label: 'Current Password', id: 'current-password', placeholder: '••••••••' },
+                    { label: 'New Password', id: 'new-password', placeholder: 'Min. 8 characters' },
+                    { label: 'Confirm New Password', id: 'confirm-password', placeholder: 'Re-enter new password' },
+                  ].map(field => (
+                    <div key={field.id}>
+                      <label htmlFor={field.id} className="block text-sm font-semibold text-gray-700 mb-1.5">{field.label}</label>
+                      <input
+                        type="password"
+                        id={field.id}
+                        placeholder={field.placeholder}
+                        minLength={8}
+                        className="w-full rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm focus:border-orange-400 focus:ring-2 focus:ring-orange-100 hover:border-gray-300 transition-all"
+                      />
+                    </div>
+                  ))}
+                  <button
+                    id="change-password-btn"
+                    type="submit"
+                    className="w-full rounded-2xl py-3 font-bold text-white shadow transition-all hover:opacity-90"
+                    style={{ backgroundColor: COLOR.PRIMARY }}
+                  >
+                    Update Password
+                  </button>
+                </form>
+              </div>
+
+              <div className="overflow-hidden rounded-3xl border border-red-100 bg-white shadow-sm">
+                <div className="border-b border-red-100 bg-red-50 px-6 py-4">
+                  <h2 className="font-bold text-red-700">Danger Zone</h2>
+                </div>
+                <div className="p-6">
+                  <p className="text-sm text-gray-600 mb-4">Once you delete your account, there is no going back. Please be certain.</p>
+                  <button
+                    id="delete-account-btn"
+                    className="rounded-xl border border-red-200 px-5 py-2.5 text-sm font-bold text-red-600 hover:bg-red-50 transition-colors"
+                  >
+                    Delete My Account
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+    </>
+  )
+}
+
+export default Profile
