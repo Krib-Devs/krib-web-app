@@ -21,38 +21,75 @@ function Login() {
     e.preventDefault()
     setIsLoading(true)
     // Form submission logic would go here
-    console.log('Form data:', formData)
-    setIsLoading(false)
+    // console.log('Form data:', formData)
+    
+    // try{
+    //     const response = await api.post('api/auth/student/login', formData)
+    //     console.log('Login successful:', response.data)
+    //     if(response.data.code === 200){
+    //         localStorage.setItem('krib_token', response.data.token)
+    //         Swal.fire({
+    //             icon: 'success',
+    //             title: response.data.message || 'Login Successful',
+    //             text: 'You have successfully logged in.',
+    //             confirmButtonColor: COLOR.PRIMARY,
+    //         }).then(() => {
+    //             window.location.href = '/home'
+    //         })
+    //     }else{
+    //         Swal.fire({
+    //             icon: 'error',
+    //             title: 'Login Failed',
+    //             text: response.data.message || 'An error occurred during login.',
+    //             confirmButtonColor: COLOR.PRIMARY,
+    //         })
+    //     }
+    // } catch (error) {
+    //     console.error('Login failed:', error)
+    //     Swal.fire({
+    //         icon: 'error',
+    //         title: 'Login Failed',
+    //         text: 'An error occurred during login.',
+    //         confirmButtonColor: COLOR.PRIMARY,
+    //     })
+    // }finally{
+    //     setIsLoading(false)
 
-    try{
-        const response = await api.post('api/auth/student/login', formData)
-        console.log('Login successful:', response.data)
-        if(response.data.code === 200){
-            localStorage.setItem('krib_token', response.data.token)
-            Swal.fire({
-                icon: 'success',
-                title: 'Login Successful',
-                text: 'You have successfully logged in.',
-                confirmButtonColor: COLOR.PRIMARY,
-            }).then(() => {
-                window.location.href = '/home'
-            })
-        }else{
-            Swal.fire({
-                icon: 'error',
-                title: 'Login Failed',
-                text: response.data.message || 'An error occurred during login.',
-                confirmButtonColor: COLOR.PRIMARY,
-            })
-        }
-    } catch (error) {
-        console.error('Login failed:', error)
-        Swal.fire({
-            icon: 'error',
-            title: 'Login Failed',
-            text: 'An error occurred during login.',
-            confirmButtonColor: COLOR.PRIMARY,
-        })
+    // }
+
+    try {
+      const response = await api.post('/api/auth/student/login', formData)
+      const payload = response.data?.data ?? response.data
+      const token = payload?.token ?? payload?.access_token ?? response.data?.token ?? response.data?.access_token ?? payload?.accessToken ?? response.data?.accessToken
+      const message = response.data?.message ?? payload?.message ?? 'Login Successful'
+
+      if (token) {
+        localStorage.setItem('krib_token', token)
+      } else {
+        throw new Error('No auth token received from server')
+      }
+
+      await Swal.fire({
+        icon: 'success',
+        title: message,
+        text: 'You have successfully logged in.',
+        confirmButtonColor: COLOR.PRIMARY,
+        timer: 2000,
+        timerProgressBar: true,
+        showConfirmButton: false
+      })
+
+      window.location.href = '/home'
+    } catch (error: unknown) {
+      const err = error as { response?: { data?: { message?: string; error?: string } } }
+      Swal.fire({
+        icon: 'error',
+        title: 'Login Failed',
+        text: err.response?.data?.message || err.response?.data?.error || 'Something went wrong. Please check your credentials.',
+        confirmButtonColor: COLOR.PRIMARY,
+      })
+    } finally {
+      setIsLoading(false)
     }
   }
 

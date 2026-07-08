@@ -19,13 +19,15 @@ api.interceptors.request.use(config => {
   return config
 })
 
-// Handle 401 globally – redirect to login
+// Handle 401 globally – clear stale auth state and redirect to login
 api.interceptors.response.use(
   response => response,
   error => {
     if (error.response?.status === 401) {
       localStorage.removeItem('krib_token')
-      window.location.href = '/login'
+      if (window.location.pathname !== '/login' && window.location.pathname !== '/signup') {
+        window.location.href = '/login'
+      }
     }
     return Promise.reject(error)
   }
@@ -90,19 +92,32 @@ export const bookingService = {
 // ─── Profile ──────────────────────────────────────────────────────────────
 
 export const profileService = {
-  update: (data: {
-    name?: string
-    phone?: string
-    university?: string
-    program?: string
-    level?: string
-  }) => api.put('/profile', data),
+  get: () => api.get('/api/student/profile'),
+
+  update: (
+    data: {
+      full_name?: string
+      name?: string
+      email_address?: string
+      email?: string
+      phone_number?: string
+      university?: string
+      program?: string
+      level?: string
+      profile_image?: string
+    },
+    id?: string | number,
+  ) => {
+    const profileId = id ?? (data as Record<string, unknown>).id ?? (data as Record<string, unknown>).student_id
+    const url = profileId ? `/api/student/profile/${profileId}` : '/api/student/profile'
+    return api.put(url, data)
+  },
 
   changePassword: (data: {
     current_password: string
-    new_password: string
-    new_password_confirmation: string
-  }) => api.put('/profile/password', data),
+    password: string
+    password_confirmation: string
+  }) => api.put('/api/student/profile/password', data),
 }
 
 export default api

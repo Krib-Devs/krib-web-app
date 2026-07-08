@@ -1,9 +1,10 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Check, Camera, User, Calendar, Lock, Pencil, MapPin, GraduationCap, Home as HomeIcon } from 'lucide-react'
 import COLOR from '../../../constants/color'
 import Header from '../../components/student/header'
 import Sidebar from '../../components/student/sidebar'
+import { profileService } from '../../../service/api'
 
 const MOCK_BOOKINGS = [
   { id: 'B001', hostel: 'Greenfield Hostel', location: 'Near University of Ghana, Legon', status: 'active', price: 850, duration: '3 months', moveIn: '2025-08-01', moveOut: '2025-10-31' },
@@ -18,6 +19,15 @@ const STATUS_CONFIG: Record<string, { label: string; color: string; bg: string }
   cancelled: { label: 'Cancelled', color: '#EF4444', bg: '#FEF2F2' },
 }
 
+type ProfileFormState = {
+  name: string
+  email: string
+  phone_number: string
+  university: string
+  program: string
+  level: string
+}
+
 function Profile() {
   const navigate = useNavigate()
   const [sidebarOpen, setSidebarOpen] = useState(false)
@@ -25,36 +35,123 @@ function Profile() {
   const [isEditing, setIsEditing] = useState(false)
   const [isSaving, setIsSaving] = useState(false)
   const [savedSuccess, setSavedSuccess] = useState(false)
+  const [, setIsLoadingProfile] = useState(true)
+  const [studentId, setStudentId] = useState<string | number | null>(null)
+  const [profileError, setProfileError] = useState<string | null>(null)
+  const [passwordForm, setPasswordForm] = useState({
+    current_password: '',
+    password: '',
+    password_confirmation: '',
+  })
+  const [isUpdatingPassword, setIsUpdatingPassword] = useState(false)
+  const [passwordSuccess, setPasswordSuccess] = useState(false)
 
-  const [profile, setProfile] = useState({
+  const [profile, setProfile] = useState<ProfileFormState>({
     name: 'Student User',
     email: 'student@krib.app',
-    phone: '+233 24 000 1234',
+    phone_number: '+233 24 000 1234',
     university: 'University of Ghana, Legon',
     program: 'Computer Science',
     level: '300',
   })
 
-  const [editData, setEditData] = useState({ ...profile })
+  const [editData, setEditData] = useState<ProfileFormState>({ ...profile })
+  const [bookings, setBookings] = useState(MOCK_BOOKINGS)
+
+  const normalizeProfile = (data: Record<string, unknown> | undefined): ProfileFormState => ({
+    name: String(data?.name ?? data?.full_name ?? 'Student User'),
+    email: String(data?.email ?? data?.email_address ?? 'student@krib.app'),
+    phone_number: String(data?.phone_number ?? data?.phone ?? ''),
+    university: String(data?.university ?? ''),
+    program: String(data?.program ?? ''),
+    level: String(data?.level ?? ''),
+  })
+
+  useEffect(() => {
+    const fetchProfile = async () => {
+      try {
+        setIsLoadingProfile(true)
+        setProfileError(null)
+        const response = await profileService.get()
+        const student = response.data?.data || response.data
+        const normalizedProfile = normalizeProfile(student)
+        setProfile(normalizedProfile)
+        setEditData(normalizedProfile)
+        setStudentId(student?.id ?? student?.student_id ?? null)
+        setBookings(Array.isArray(student?.bookings) && student.bookings.length ? student.bookings : MOCK_BOOKINGS)
+      } catch (error: unknown) {
+        const axiosError = error as { response?: { data?: { message?: string } } }
+        setProfileError(axiosError.response?.data?.message || 'Unable to load profile right now.')
+      } finally {
+        setIsLoadingProfile(false)
+      }
+    }
+
+    fetchProfile()
+  }, [])
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
     const { name, value } = e.target
     setEditData(prev => ({ ...prev, [name]: value }))
   }
 
+  const handlePasswordChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const { name, value } = e.target
+    setPasswordForm(prev => ({ ...prev, [name]: value }))
+  }
+
   const handleSave = async () => {
     setIsSaving(true)
-    await new Promise(r => setTimeout(r, 1200))
-    setProfile(editData)
-    setIsSaving(false)
-    setIsEditing(false)
-    setSavedSuccess(true)
-    setTimeout(() => setSavedSuccess(false), 3000)
+    try {
+      const response = await profileService.update(
+        {
+          full_name: editData.name,
+          email_address: editData.email,
+          phone_number: editData.phone_number,
+          university: editData.university,
+          program: editData.program,
+          level: editData.level,
+        },
+        studentId ?? undefined,
+      )
+      const student = response.data?.data || response.data
+      const normalizedProfile = normalizeProfile(student)
+      setProfile(normalizedProfile)
+      setEditData(normalizedProfile)
+      setSavedSuccess(true)
+      window.setTimeout(() => setSavedSuccess(false), 3000)
+    } catch (error: unknown) {
+      const axiosError = error as { response?: { data?: { message?: string } } }
+      setProfileError(axiosError.response?.data?.message || 'Unable to update profile right now.')
+    } finally {
+      setIsSaving(false)
+      setIsEditing(false)
+    }
   }
 
   const handleCancel = () => {
     setEditData({ ...profile })
     setIsEditing(false)
+  }
+
+  const handlePasswordSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setIsUpdatingPassword(true)
+    try {
+      await profileService.changePassword({
+        current_password: passwordForm.current_password,
+        password: passwordForm.password,
+        password_confirmation: passwordForm.password_confirmation,
+      })
+      setPasswordSuccess(true)
+      setPasswordForm({ current_password: '', password: '', password_confirmation: '' })
+      window.setTimeout(() => setPasswordSuccess(false), 3000)
+    } catch (error: unknown) {
+      const axiosError = error as { response?: { data?: { message?: string } } }
+      setProfileError(axiosError.response?.data?.message || 'Unable to update password right now.')
+    } finally {
+      setIsUpdatingPassword(false)
+    }
   }
 
   return (
@@ -80,6 +177,12 @@ function Profile() {
             <span className="text-sm font-bold">Profile updated successfully!</span>
           </div>
         )}
+        {passwordSuccess && (
+          <div className="toast fixed bottom-24 left-1/2 z-50 -translate-x-1/2 flex items-center gap-2 rounded-2xl bg-green-600 px-5 py-3 text-white shadow-xl">
+            <Check size={16} strokeWidth={2.5} />
+            <span className="text-sm font-bold">Password updated successfully!</span>
+          </div>
+        )}
 
         {/* Page header */}
         <div
@@ -94,7 +197,7 @@ function Profile() {
                   className="flex h-20 w-20 items-center justify-center rounded-3xl text-3xl font-black text-white shadow-lg"
                   style={{ backgroundColor: COLOR.PRIMARY }}
                 >
-                  {profile.name.charAt(0)}
+                  {(profile.name || 'S').charAt(0).toUpperCase()}
                 </div>
                 <button
                   id="change-avatar-btn"
@@ -105,14 +208,14 @@ function Profile() {
               </div>
 
               <div>
-                <h1 className="text-2xl font-black text-gray-900">{profile.name}</h1>
+                <h1 className="text-2xl font-black text-gray-900">{profile.name || 'Student'}</h1>
                 <p className="text-sm text-gray-500">{profile.email}</p>
                 <div className="mt-1.5 flex items-center gap-2">
                   <span className="inline-flex items-center gap-1 rounded-full border border-orange-100 bg-white px-2.5 py-0.5 text-xs font-semibold text-orange-600 shadow-sm">
-                    <GraduationCap size={12} /> {profile.university.split(',')[0]}
+                    <GraduationCap size={12} /> {profile.university ? profile.university.split(',')[0] : 'University'}
                   </span>
                   <span className="rounded-full border border-gray-200 bg-white px-2.5 py-0.5 text-xs font-semibold text-gray-600 shadow-sm">
-                    Level {profile.level}
+                    {profile.level ? `Level ${profile.level}` : 'Level —'}
                   </span>
                 </div>
               </div>
@@ -149,6 +252,11 @@ function Profile() {
           {/* Profile Tab */}
           {activeTab === 'profile' && (
             <div className="tab-content overflow-hidden rounded-3xl border border-gray-100 bg-white shadow-sm">
+              {profileError && (
+                <div className="border-b border-red-100 bg-red-50 px-6 py-3 text-sm text-red-600">
+                  {profileError}
+                </div>
+              )}
               <div className="flex items-center justify-between border-b border-gray-100 px-6 py-4">
                 <h2 className="font-bold text-gray-900">Personal Information</h2>
                 {!isEditing ? (
@@ -181,7 +289,7 @@ function Profile() {
                 {[
                   { label: 'Full Name', name: 'name', type: 'text', placeholder: 'John Doe' },
                   { label: 'Email Address', name: 'email', type: 'email', placeholder: 'you@example.com' },
-                  { label: 'Phone Number', name: 'phone', type: 'tel', placeholder: '+233 24 000 0000' },
+                  { label: 'Phone Number', name: 'phone_number', type: 'tel', placeholder: '+233 24 000 0000' },
                   { label: 'University', name: 'university', type: 'text', placeholder: 'Your university' },
                   { label: 'Program', name: 'program', type: 'text', placeholder: 'e.g. Computer Science' },
                 ].map(field => (
@@ -244,7 +352,7 @@ function Profile() {
                 </button>
               </div>
 
-              {MOCK_BOOKINGS.map(booking => {
+              {bookings.map(booking => {
                 const config = STATUS_CONFIG[booking.status]
                 return (
                   <div key={booking.id} className="overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-sm">
@@ -302,19 +410,22 @@ function Profile() {
                 <div className="border-b border-gray-100 px-6 py-4">
                   <h2 className="font-bold text-gray-900">Change Password</h2>
                 </div>
-                <form className="space-y-4 p-6" onSubmit={e => e.preventDefault()}>
+                <form className="space-y-4 p-6" onSubmit={handlePasswordSubmit}>
                   {[
-                    { label: 'Current Password', id: 'current-password', placeholder: '••••••••' },
-                    { label: 'New Password', id: 'new-password', placeholder: 'Min. 8 characters' },
-                    { label: 'Confirm New Password', id: 'confirm-password', placeholder: 'Re-enter new password' },
+                    { label: 'Current Password', id: 'current_password', placeholder: '••••••••' },
+                    { label: 'New Password', id: 'password', placeholder: 'Min. 6 characters' },
+                    { label: 'Confirm New Password', id: 'password_confirmation', placeholder: 'Re-enter new password' },
                   ].map(field => (
                     <div key={field.id}>
                       <label htmlFor={field.id} className="block text-sm font-semibold text-gray-700 mb-1.5">{field.label}</label>
                       <input
                         type="password"
                         id={field.id}
+                        name={field.id}
+                        value={passwordForm[field.id as keyof typeof passwordForm]}
+                        onChange={handlePasswordChange}
                         placeholder={field.placeholder}
-                        minLength={8}
+                        minLength={6}
                         className="w-full rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm focus:border-orange-400 focus:ring-2 focus:ring-orange-100 hover:border-gray-300 transition-all"
                       />
                     </div>
@@ -322,10 +433,11 @@ function Profile() {
                   <button
                     id="change-password-btn"
                     type="submit"
-                    className="w-full rounded-2xl py-3 font-bold text-white shadow transition-all hover:opacity-90"
+                    disabled={isUpdatingPassword}
+                    className="w-full rounded-2xl py-3 font-bold text-white shadow transition-all hover:opacity-90 disabled:opacity-70"
                     style={{ backgroundColor: COLOR.PRIMARY }}
                   >
-                    Update Password
+                    {isUpdatingPassword ? 'Updating...' : 'Update Password'}
                   </button>
                 </form>
               </div>
