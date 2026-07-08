@@ -2,7 +2,8 @@ import type { FormEvent, ChangeEvent } from 'react'
 import { useState } from 'react'
 import { Loader2 } from 'lucide-react'
 import COLOR from '../../../constants/color'
-
+import api from '../../../service/api'
+import Swal from 'sweetalert2'
 function SignUp() {
   const [formData, setFormData] = useState({
     name: '',
@@ -24,8 +25,40 @@ function SignUp() {
     e.preventDefault()
     setIsLoading(true)
     // Form submission logic would go here
-    console.log('Form data:', formData)
-    setIsLoading(false)
+    
+    try{
+        const response = await api.post('api/auth/student/register', formData)
+        console.log('Registration successful:', response.data)
+        if(response.data.code === 201){
+            Swal.fire({
+                icon: 'success',
+                title: 'Registration Successful',
+                text: 'You have successfully registered. Please log in.',
+                confirmButtonColor: COLOR.PRIMARY,
+            }).then(() => {
+                window.location.href = '/login'
+            })
+        }else{
+            Swal.fire({
+                icon: 'error',
+                title: 'Registration Failed',
+                text: response.data.message || 'An error occurred during registration.',
+                confirmButtonColor: COLOR.PRIMARY,
+            })
+        }
+    } catch (error) {
+        console.error('Registration failed:', error)
+        Swal.fire({
+            icon: 'error',
+            title: 'Registration Failed',
+            text: 'An error occurred during registration.',
+            confirmButtonColor: COLOR.PRIMARY,
+        })
+    }finally{
+        
+        console.log('Form data:', formData)
+        setIsLoading(false)
+    }
   }
 
   return (

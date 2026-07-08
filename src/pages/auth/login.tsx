@@ -2,7 +2,8 @@ import type { FormEvent, ChangeEvent } from 'react'
 import { useState } from 'react'
 import { Loader2 } from 'lucide-react'
 import COLOR from '../../../constants/color'
-
+import Swal from 'sweetalert2'
+import api from '../../../service/api'
 function Login() {
   const [formData, setFormData] = useState({
     email: '',
@@ -22,6 +23,37 @@ function Login() {
     // Form submission logic would go here
     console.log('Form data:', formData)
     setIsLoading(false)
+
+    try{
+        const response = await api.post('api/auth/student/login', formData)
+        console.log('Login successful:', response.data)
+        if(response.data.code === 200){
+            localStorage.setItem('krib_token', response.data.token)
+            Swal.fire({
+                icon: 'success',
+                title: 'Login Successful',
+                text: 'You have successfully logged in.',
+                confirmButtonColor: COLOR.PRIMARY,
+            }).then(() => {
+                window.location.href = '/home'
+            })
+        }else{
+            Swal.fire({
+                icon: 'error',
+                title: 'Login Failed',
+                text: response.data.message || 'An error occurred during login.',
+                confirmButtonColor: COLOR.PRIMARY,
+            })
+        }
+    } catch (error) {
+        console.error('Login failed:', error)
+        Swal.fire({
+            icon: 'error',
+            title: 'Login Failed',
+            text: 'An error occurred during login.',
+            confirmButtonColor: COLOR.PRIMARY,
+        })
+    }
   }
 
   return (

@@ -2,6 +2,7 @@ import COLOR from '../../constants/color'
 import { useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Loader2 } from 'lucide-react'
+// import Swal from 'sweetalert2'
 function Splash() {
   const highlights = ['Fast search', 'Smart booking', 'Easy move-in']
   const navigate = useNavigate()
@@ -10,6 +11,15 @@ function Splash() {
       navigate("/signup")
     }, 5000)
   }, [])
+
+  // useEffect(()=>{
+  //   Swal.fire({
+  //     title: 'Welcome to Krib!',
+  //     text: 'Discover a place that feels like home, with ease and confidence.',
+  //     icon: 'info',
+  //     confirmButtonColor: COLOR.PRIMARY,
+  //   })
+  // })
 
   return (
     <div
