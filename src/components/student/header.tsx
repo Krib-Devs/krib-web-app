@@ -1,7 +1,8 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { Menu, Search, Bell, User, Calendar, LogOut } from 'lucide-react'
 import COLOR from '../../../constants/color'
+import { authService, profileService } from '../../../service/api'
 
 interface HeaderProps {
   onMenuToggle?: () => void
@@ -10,6 +11,11 @@ interface HeaderProps {
 function Header({ onMenuToggle }: HeaderProps) {
   const [searchQuery, setSearchQuery] = useState('')
   const [showUserMenu, setShowUserMenu] = useState(false)
+  const [userProfile, setUserProfile] = useState({
+    name: 'Student',
+    email: 'student@krib.app',
+    profileImage: '',
+  })
   const navigate = useNavigate()
   const location = useLocation()
 
@@ -21,6 +27,40 @@ function Header({ onMenuToggle }: HeaderProps) {
   }
 
   const isActive = (path: string) => location.pathname === path
+
+  useEffect(() => {
+    const loadUserProfile = async () => {
+      try {
+        const [authResponse, profileResponse] = await Promise.allSettled([
+          authService.me(),
+          profileService.get(),
+        ])
+
+        const authUser = authResponse.status === 'fulfilled'
+          ? authResponse.value?.data?.data || authResponse.value?.data || null
+          : null
+
+        const profileUser = profileResponse.status === 'fulfilled'
+          ? profileResponse.value?.data?.data || profileResponse.value?.data || null
+          : null
+
+        const userData = profileUser || authUser || {}
+        const displayName = String(userData.name ?? userData.full_name ?? userData.user?.name ?? 'Student')
+        const displayEmail = String(userData.email ?? userData.email_address ?? userData.user?.email ?? 'student@krib.app')
+        const displayImage = String(userData.profile_image ?? userData.avatar ?? userData.user?.profile_image ?? '')
+
+        setUserProfile({
+          name: displayName,
+          email: displayEmail,
+          profileImage: displayImage,
+        })
+      } catch {
+        setUserProfile(prev => prev)
+      }
+    }
+
+    loadUserProfile()
+  }, [])
 
   return (
     <>
@@ -146,10 +186,14 @@ function Header({ onMenuToggle }: HeaderProps) {
               <button
                 id="header-user-avatar"
                 onClick={() => setShowUserMenu(prev => !prev)}
-                className="flex h-9 w-9 items-center justify-center rounded-xl font-bold text-white text-sm shadow transition-all hover:scale-105 active:scale-95"
+                className="flex h-9 w-9 items-center justify-center overflow-hidden rounded-xl font-bold text-white text-sm shadow transition-all hover:scale-105 active:scale-95"
                 style={{ backgroundColor: COLOR.PRIMARY }}
               >
-                S
+                {userProfile.profileImage ? (
+                  <img src={userProfile.profileImage} alt={userProfile.name} className="h-full w-full object-cover" />
+                ) : (
+                  <span>{userProfile.name.charAt(0).toUpperCase()}</span>
+                )}
               </button>
 
               {showUserMenu && (
@@ -158,8 +202,8 @@ function Header({ onMenuToggle }: HeaderProps) {
                   onBlur={() => setShowUserMenu(false)}
                 >
                   <div className="border-b border-gray-100 px-4 py-3">
-                    <p className="text-sm font-bold text-gray-900">My Account</p>
-                    <p className="text-xs text-gray-500">student@krib.app</p>
+                    <p className="text-sm font-bold text-gray-900">My Profile</p>
+                    <p className="text-xs text-gray-500">{userProfile.email}</p>
                   </div>
                   <button
                     id="menu-profile"
