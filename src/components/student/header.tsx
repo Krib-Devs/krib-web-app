@@ -3,7 +3,7 @@ import { useNavigate, useLocation } from 'react-router-dom'
 import { Menu, Search, Bell, User, Calendar, LogOut } from 'lucide-react'
 import COLOR from '../../../constants/color'
 import { authService, profileService } from '../../../service/api'
-
+import Swal from 'sweetalert2'
 interface HeaderProps {
   onMenuToggle?: () => void
 }
@@ -62,6 +62,18 @@ function Header({ onMenuToggle }: HeaderProps) {
     loadUserProfile()
   }, [])
 
+  const handleLogout = async () => {
+    try {
+      await authService.logout()
+    } catch (error) {
+      // ignore network/logout errors and proceed to clear local state
+      console.warn('Logout request failed', error)
+    }
+
+    localStorage.removeItem('krib_token')
+    setShowUserMenu(false)
+    navigate('/login')
+  }
   return (
     <>
       <style>{`
@@ -135,6 +147,19 @@ function Header({ onMenuToggle }: HeaderProps) {
               style={{ backgroundColor: COLOR.PRIMARY }}
             >
               Search
+            </button>
+            <button
+              id="header-become-hostel-owner"
+              onClick={() => Swal.fire({
+                title: 'Coming Soon!',
+                text: 'The "Become a Hostel Owner" feature is coming soon. Stay tuned for updates!',
+                icon: 'info',
+                confirmButtonColor: COLOR.PRIMARY,
+              })}
+              className="ml-2 shrink-0 rounded-xl px-4 py-2.5 text-sm font-semibold text-white shadow transition-all hover:opacity-90 active:scale-95"
+              style={{ border: `2px solid ${COLOR.TEXT}`, backgroundColor: 'transparent', color: COLOR.TEXT }}
+            >
+              Become a Hostel Owner
             </button>
           </form>
 
@@ -223,11 +248,27 @@ function Header({ onMenuToggle }: HeaderProps) {
                   </button>
                   <button
                     id="menu-logout"
-                    onClick={() => navigate('/login')}
+                    onClick={handleLogout}
                     className="flex w-full items-center gap-3 border-t border-gray-100 px-4 py-2.5 text-sm text-red-500 hover:bg-red-50 transition-colors"
                   >
                     <LogOut size={15} strokeWidth={2.2} />
                     Logout
+                  </button>
+                   <button
+                    id="privacy-policy"
+                    onClick={() => { navigate('/privacy-policy'); setShowUserMenu(false) }}
+                    className="flex w-full items-center gap-3 border-t border-gray-100 px-4 py-2.5 text-sm text-gray-700 hover:bg-red-50 transition-colors"
+                  >
+                    <LogOut size={15} strokeWidth={2.2} />
+                    Privacy Policy
+                  </button>
+                   <button
+                    id="terms-of-service"
+                    onClick={() => { navigate('/terms-of-service'); setShowUserMenu(false) }}
+                    className="flex w-full items-center gap-3 border-t border-gray-100 px-4 py-2.5 text-sm text-gray-700 hover:bg-red-50 transition-colors"
+                  >
+                    <LogOut size={15} strokeWidth={2.2} />
+                    Terms of Service
                   </button>
                 </div>
               )}

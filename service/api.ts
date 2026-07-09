@@ -48,7 +48,7 @@ export const authService = {
   login: (data: { email: string; password: string }) =>
     api.post('/auth/login', data),
 
-  logout: () => api.post('/auth/logout'),
+  logout: () => api.post('/api/student/logout'),
 
   me: () => api.get('/auth/me'),
 }
