@@ -63,6 +63,10 @@ function PaymentCallback() {
       <style>{`
         @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap');
         * { font-family: 'Inter', sans-serif; box-sizing: border-box; }
+        @media print {
+          .no-print { display: none !important; }
+          body { background: white !important; }
+        }
       `}</style>
 
       <div className="min-h-screen" style={{ backgroundColor: '#F9FAFB' }}>
@@ -88,13 +92,19 @@ function PaymentCallback() {
               {bookingRef && (
                 <p className="mt-2 text-sm text-gray-500">Reference: <span className="font-bold">{bookingRef}</span></p>
               )}
-              <div className="mt-8 flex gap-3">
+              <div className="mt-8 flex flex-wrap justify-center gap-3 no-print">
                 <button
                   onClick={() => navigate('/bookings')}
                   className="rounded-xl px-6 py-3 font-bold text-white shadow"
                   style={{ backgroundColor: COLOR.PRIMARY }}
                 >
                   View My Bookings
+                </button>
+                <button
+                  onClick={() => window.print()}
+                  className="rounded-xl border border-gray-200 px-6 py-3 font-semibold text-gray-700 hover:bg-gray-50"
+                >
+                  Print / Save Receipt
                 </button>
                 <button
                   onClick={() => navigate('/home')}
