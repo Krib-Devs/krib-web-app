@@ -1,36 +1,11 @@
 import { useState, useEffect } from 'react'
 import { useSearchParams, useNavigate } from 'react-router-dom'
-import { Search, SlidersHorizontal, LayoutGrid, List, Star, MapPin, Home as HomeIcon } from 'lucide-react'
+import { Search, SlidersHorizontal, LayoutGrid, List, Star, MapPin, Home as HomeIcon, Loader2 } from 'lucide-react'
 import COLOR from '../../../constants/color'
+import { hostelService } from '../../../service/api'
+import { extractPaginatedData, mapHostelFromApi, type HostelCardData } from '../../../service/hostelUtils'
 import Header from '../../components/student/header'
 import Sidebar from '../../components/student/sidebar'
-
-interface Hostel {
-  id: string
-  name: string
-  location: string
-  city: string
-  price: number
-  rating: number
-  reviews: number
-  tags: string[]
-  type: string
-  rooms: number
-  available: boolean
-  badge?: string
-}
-
-const ALL_HOSTELS: Hostel[] = [
-  { id: '1', name: 'Greenfield Hostel', location: 'Near University of Ghana, Legon', city: 'Accra', price: 850, rating: 4.8, reviews: 124, tags: ['WiFi', 'Security', 'Water'], type: 'single', rooms: 3, available: true, badge: 'Top Rated' },
-  { id: '2', name: 'Prime Lodge', location: 'Madina, Accra', city: 'Accra', price: 620, rating: 4.5, reviews: 87, tags: ['WiFi', 'Gym', 'Laundry'], type: 'shared', rooms: 5, available: true, badge: 'Popular' },
-  { id: '3', name: 'Campus View Suites', location: 'Ayeduase, Kumasi', city: 'Kumasi', price: 1100, rating: 4.9, reviews: 212, tags: ['WiFi', 'AC', 'Kitchen', 'Security'], type: 'selfcontain', rooms: 2, available: true, badge: 'Premium' },
-  { id: '4', name: 'Sunrise Apartments', location: 'East Legon, Accra', city: 'Accra', price: 780, rating: 4.3, reviews: 58, tags: ['WiFi', 'Parking', 'Water'], type: 'studio', rooms: 7, available: true },
-  { id: '5', name: 'Unity Hall Annex', location: 'KNUST, Kumasi', city: 'Kumasi', price: 450, rating: 4.1, reviews: 41, tags: ['Security', 'Water'], type: 'shared', rooms: 10, available: true },
-  { id: '6', name: 'Elite Student Residences', location: 'Cantonments, Accra', city: 'Accra', price: 1350, rating: 4.7, reviews: 95, tags: ['WiFi', 'AC', 'Gym', 'Kitchen'], type: 'studio', rooms: 4, available: true, badge: 'Premium' },
-  { id: '7', name: 'Horizon Hostel', location: 'Cape Coast University Area', city: 'Cape Coast', price: 520, rating: 4.2, reviews: 34, tags: ['WiFi', 'Water', 'Security'], type: 'single', rooms: 6, available: true },
-  { id: '8', name: 'Tamale Student Hub', location: 'UDS Area, Tamale', city: 'Tamale', price: 390, rating: 4.0, reviews: 27, tags: ['Water', 'Security'], type: 'shared', rooms: 12, available: true },
-  { id: '9', name: 'Baobab Residences', location: 'Sekondi Road, Takoradi', city: 'Takoradi', price: 600, rating: 4.4, reviews: 62, tags: ['WiFi', 'Laundry', 'Parking'], type: 'selfcontain', rooms: 8, available: false },
-]
 
 const ROOM_TYPES = [
   { label: 'All Types', value: 'all' },
@@ -40,7 +15,6 @@ const ROOM_TYPES = [
   { label: 'Studio', value: 'studio' },
 ]
 
-const CITIES = ['All Cities', 'Accra', 'Kumasi', 'Tamale', 'Cape Coast', 'Takoradi']
 const SORT_OPTIONS = [
   { label: 'Relevance', value: 'relevance' },
   { label: 'Price: Low to High', value: 'price_asc' },
@@ -74,9 +48,14 @@ function BrowseResults() {
   const [selectedCity, setSelectedCity] = useState(searchParams.get('city') || 'All Cities')
   const [selectedType, setSelectedType] = useState(searchParams.get('type') || 'all')
   const [sortBy, setSortBy] = useState('relevance')
-  const [maxPrice, setMaxPrice] = useState(2000)
+  const [maxPrice, setMaxPrice] = useState(5000)
   const [showFilters, setShowFilters] = useState(false)
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid')
+
+  const [allHostels, setAllHostels] = useState<HostelCardData[]>([])
+  const [cities, setCities] = useState<string[]>(['All Cities'])
+  const [isLoading, setIsLoading] = useState(true)
+  const [fetchError, setFetchError] = useState<string | null>(null)
 
   const applyFilters = () => {
     const params: Record<string, string> = {}
@@ -86,12 +65,44 @@ function BrowseResults() {
     setSearchParams(params)
   }
 
-  useEffect(() => { applyFilters() }, [selectedCity, selectedType])
+  const fetchHostels = async () => {
+    try {
+      setIsLoading(true)
+      setFetchError(null)
+      const cityParam = selectedCity !== 'All Cities' ? selectedCity : undefined
+      const typeParam = selectedType !== 'all' ? selectedType : undefined
 
-  const filtered = ALL_HOSTELS
+      const [hostelsRes, citiesRes] = await Promise.all([
+        hostelService.getPublicHostels({ city: cityParam, type: typeParam }),
+        hostelService.getCities().catch(() => ({ data: { data: [] } })),
+      ])
+
+      const hostels = extractPaginatedData<Record<string, unknown>>(hostelsRes.data)
+      setAllHostels(hostels.map(mapHostelFromApi))
+
+      const cityData = citiesRes.data?.data ?? citiesRes.data
+      const cityList = Array.isArray(cityData) ? ['All Cities', ...cityData.map(String)] : ['All Cities']
+      setCities(cityList)
+    } catch (err) {
+      console.error('Error fetching hostels:', err)
+      setFetchError('Unable to load hostels. Please try again.')
+    } finally {
+      setIsLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    fetchHostels()
+  }, [selectedCity, selectedType])
+
+  useEffect(() => {
+    applyFilters()
+  }, [selectedCity, selectedType])
+
+  const filtered = allHostels
     .filter(h => {
       const q = searchQuery.toLowerCase()
-      const matchQ = !q || h.name.toLowerCase().includes(q) || h.location.toLowerCase().includes(q)
+      const matchQ = !q || h.name.toLowerCase().includes(q) || h.location.toLowerCase().includes(q) || h.city.toLowerCase().includes(q)
       const matchCity = selectedCity === 'All Cities' || h.city === selectedCity
       const matchType = selectedType === 'all' || h.type === selectedType
       const matchPrice = h.price <= maxPrice
@@ -106,9 +117,9 @@ function BrowseResults() {
     })
 
   const badgeColors: Record<string, string> = {
-    'Top Rated': '#10B981',
-    'Popular': COLOR.PRIMARY,
-    'Premium': '#8B5CF6',
+    Verified: '#10B981',
+    Popular: COLOR.PRIMARY,
+    Premium: '#8B5CF6',
   }
 
   return (
@@ -126,13 +137,9 @@ function BrowseResults() {
         <Header onMenuToggle={() => setSidebarOpen(true)} />
         <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
 
-        {/* Results Header */}
         <div className="border-b border-gray-100 bg-white px-4 py-4 shadow-sm sm:px-6 lg:px-8">
           <div className="mx-auto max-w-7xl">
-            <form
-              onSubmit={e => { e.preventDefault(); applyFilters() }}
-              className="flex gap-3"
-            >
+            <form onSubmit={e => { e.preventDefault(); applyFilters() }} className="flex gap-3">
               <div className="relative flex-1">
                 <div className="pointer-events-none absolute inset-y-0 left-3 flex items-center">
                   <Search size={16} strokeWidth={2.5} color="#9CA3AF" />
@@ -165,20 +172,17 @@ function BrowseResults() {
               </button>
             </form>
 
-            {/* Expandable filters */}
             {showFilters && (
               <div className="mt-4 flex flex-wrap items-center gap-3 rounded-2xl border border-orange-100 bg-orange-50/50 p-4">
-                {/* City */}
                 <select
                   id="filter-city"
                   value={selectedCity}
                   onChange={e => setSelectedCity(e.target.value)}
                   className="filter-select rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm text-gray-700 focus:border-orange-400"
                 >
-                  {CITIES.map(c => <option key={c} value={c}>{c}</option>)}
+                  {cities.map(c => <option key={c} value={c}>{c}</option>)}
                 </select>
 
-                {/* Room type */}
                 <select
                   id="filter-type"
                   value={selectedType}
@@ -188,7 +192,6 @@ function BrowseResults() {
                   {ROOM_TYPES.map(t => <option key={t.value} value={t.value}>{t.label}</option>)}
                 </select>
 
-                {/* Sort */}
                 <select
                   id="filter-sort"
                   value={sortBy}
@@ -198,14 +201,13 @@ function BrowseResults() {
                   {SORT_OPTIONS.map(s => <option key={s.value} value={s.value}>{s.label}</option>)}
                 </select>
 
-                {/* Price range */}
                 <div className="flex items-center gap-2">
                   <span className="text-xs font-medium text-gray-500">Max Price:</span>
                   <input
                     id="filter-price"
                     type="range"
                     min={300}
-                    max={2000}
+                    max={5000}
                     step={50}
                     value={maxPrice}
                     onChange={e => setMaxPrice(Number(e.target.value))}
@@ -216,7 +218,6 @@ function BrowseResults() {
               </div>
             )}
 
-            {/* Results count + view toggle */}
             <div className="mt-4 flex items-center justify-between">
               <p className="text-sm text-gray-500">
                 <span className="font-bold text-gray-900">{filtered.length}</span> hostels found
@@ -244,9 +245,19 @@ function BrowseResults() {
           </div>
         </div>
 
-        {/* Cards */}
         <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-          {filtered.length === 0 ? (
+          {isLoading ? (
+            <div className="flex justify-center py-20">
+              <Loader2 className="h-10 w-10 animate-spin text-orange-500" />
+            </div>
+          ) : fetchError ? (
+            <div className="rounded-2xl border border-red-100 bg-red-50 p-8 text-center text-red-600">
+              {fetchError}
+              <button onClick={fetchHostels} className="mt-4 block mx-auto rounded-xl px-5 py-2 text-sm font-bold text-white" style={{ backgroundColor: COLOR.PRIMARY }}>
+                Retry
+              </button>
+            </div>
+          ) : filtered.length === 0 ? (
             <div className="flex flex-col items-center py-20 text-center">
               <span className="text-gray-300">
                 <HomeIcon size={64} strokeWidth={1.5} />
@@ -255,7 +266,7 @@ function BrowseResults() {
               <p className="mt-1 text-sm text-gray-500">Try adjusting your filters or search query.</p>
               <button
                 id="clear-filters-btn"
-                onClick={() => { setSelectedCity('All Cities'); setSelectedType('all'); setSearchQuery(''); setMaxPrice(2000) }}
+                onClick={() => { setSelectedCity('All Cities'); setSelectedType('all'); setSearchQuery(''); setMaxPrice(5000) }}
                 className="mt-4 rounded-xl px-5 py-2 text-sm font-bold text-white"
                 style={{ backgroundColor: COLOR.PRIMARY }}
               >
@@ -266,7 +277,7 @@ function BrowseResults() {
             <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
               {filtered.map(hostel => {
                 const colors = ['#FF400D', '#8B5CF6', '#10B981', '#F59E0B', '#3B82F6', '#EC4899']
-                const gc = colors[parseInt(hostel.id) % colors.length]
+                const gc = colors[parseInt(hostel.id, 10) % colors.length] || colors[0]
                 return (
                   <div
                     key={hostel.id}
@@ -275,9 +286,13 @@ function BrowseResults() {
                     onClick={() => navigate(`/hostel/${hostel.id}`)}
                   >
                     <div className="relative h-44 overflow-hidden" style={{ background: `linear-gradient(135deg, ${gc}22, ${gc}44)` }}>
-                      <div className="absolute inset-0 flex items-center justify-center text-gray-400">
-                        <HomeIcon size={48} strokeWidth={1.5} />
-                      </div>
+                      {hostel.image ? (
+                        <img src={hostel.image} alt={hostel.name} className="h-full w-full object-cover" />
+                      ) : (
+                        <div className="absolute inset-0 flex items-center justify-center text-gray-400">
+                          <HomeIcon size={48} strokeWidth={1.5} />
+                        </div>
+                      )}
                       {hostel.badge && (
                         <span className="absolute left-3 top-3 rounded-full px-2.5 py-0.5 text-xs font-bold text-white shadow"
                           style={{ backgroundColor: badgeColors[hostel.badge] ?? COLOR.PRIMARY }}>
@@ -297,21 +312,25 @@ function BrowseResults() {
                     <div className="p-4">
                       <div className="flex items-start justify-between">
                         <h3 className="font-bold text-gray-900 leading-tight">{hostel.name}</h3>
-                        <div className="flex shrink-0 items-center gap-1 ml-2">
-                          <StarRating value={hostel.rating} />
-                          <span className="text-xs font-semibold text-gray-600">{hostel.rating}</span>
-                        </div>
+                        {hostel.rating > 0 && (
+                          <div className="flex shrink-0 items-center gap-1 ml-2">
+                            <StarRating value={hostel.rating} />
+                            <span className="text-xs font-semibold text-gray-600">{hostel.rating}</span>
+                          </div>
+                        )}
                       </div>
                       <p className="mt-1 flex items-center gap-1 text-xs text-gray-500">
                         <MapPin size={10} strokeWidth={2.5} />
                         {hostel.location}
                       </p>
-                      <div className="mt-3 flex flex-wrap gap-1">
-                        {hostel.tags.slice(0, 3).map(tag => (
-                          <span key={tag} className="rounded-full border border-orange-100 bg-orange-50 px-2 py-0.5 text-xs font-medium text-orange-700">{tag}</span>
-                        ))}
-                        {hostel.tags.length > 3 && <span className="rounded-full bg-gray-100 px-2 py-0.5 text-xs text-gray-500">+{hostel.tags.length - 3}</span>}
-                      </div>
+                      {hostel.tags.length > 0 && (
+                        <div className="mt-3 flex flex-wrap gap-1">
+                          {hostel.tags.slice(0, 3).map(tag => (
+                            <span key={tag} className="rounded-full border border-orange-100 bg-orange-50 px-2 py-0.5 text-xs font-medium text-orange-700">{tag}</span>
+                          ))}
+                          {hostel.tags.length > 3 && <span className="rounded-full bg-gray-100 px-2 py-0.5 text-xs text-gray-500">+{hostel.tags.length - 3}</span>}
+                        </div>
+                      )}
                       <div className="mt-4 flex items-center justify-between">
                         <span className="text-xs text-gray-400">{hostel.reviews} reviews · {hostel.rooms} rooms left</span>
                         <button
@@ -332,7 +351,7 @@ function BrowseResults() {
             <div className="space-y-4">
               {filtered.map(hostel => {
                 const colors = ['#FF400D', '#8B5CF6', '#10B981', '#F59E0B', '#3B82F6']
-                const gc = colors[parseInt(hostel.id) % colors.length]
+                const gc = colors[parseInt(hostel.id, 10) % colors.length] || colors[0]
                 return (
                   <div
                     key={hostel.id}
@@ -340,8 +359,12 @@ function BrowseResults() {
                     className="card-hover flex cursor-pointer items-center gap-4 overflow-hidden rounded-2xl border border-gray-100 bg-white p-4 shadow-sm"
                     onClick={() => navigate(`/hostel/${hostel.id}`)}
                   >
-                    <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-2xl text-gray-400" style={{ background: `linear-gradient(135deg, ${gc}22, ${gc}44)` }}>
-                      <HomeIcon size={32} strokeWidth={1.5} />
+                    <div className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-2xl text-gray-400" style={{ background: `linear-gradient(135deg, ${gc}22, ${gc}44)` }}>
+                      {hostel.image ? (
+                        <img src={hostel.image} alt={hostel.name} className="h-full w-full object-cover" />
+                      ) : (
+                        <HomeIcon size={32} strokeWidth={1.5} />
+                      )}
                     </div>
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-2">
@@ -352,19 +375,23 @@ function BrowseResults() {
                         )}
                       </div>
                       <p className="mt-0.5 text-xs text-gray-500">{hostel.location}</p>
-                      <div className="mt-2 flex flex-wrap gap-1">
-                        {hostel.tags.slice(0, 3).map(tag => (
-                          <span key={tag} className="rounded-full border border-orange-100 bg-orange-50 px-2 py-0.5 text-xs text-orange-700">{tag}</span>
-                        ))}
-                      </div>
+                      {hostel.tags.length > 0 && (
+                        <div className="mt-2 flex flex-wrap gap-1">
+                          {hostel.tags.slice(0, 3).map(tag => (
+                            <span key={tag} className="rounded-full border border-orange-100 bg-orange-50 px-2 py-0.5 text-xs text-orange-700">{tag}</span>
+                          ))}
+                        </div>
+                      )}
                     </div>
                     <div className="shrink-0 text-right">
                       <p className="text-lg font-black" style={{ color: COLOR.PRIMARY }}>GH₵{hostel.price.toLocaleString()}</p>
                       <p className="text-xs text-gray-400">/month</p>
-                      <div className="mt-1 flex items-center justify-end gap-1">
-                        <StarRating value={hostel.rating} />
-                        <span className="text-xs text-gray-500">{hostel.rating}</span>
-                      </div>
+                      {hostel.rating > 0 && (
+                        <div className="mt-1 flex items-center justify-end gap-1">
+                          <StarRating value={hostel.rating} />
+                          <span className="text-xs text-gray-500">{hostel.rating}</span>
+                        </div>
+                      )}
                     </div>
                   </div>
                 )

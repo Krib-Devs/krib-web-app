@@ -1,6 +1,6 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Star, MapPin, Home as HomeIcon, BedDouble, Users, ShowerHead, Building, Sparkles, ShieldCheck, Lock, PhoneCall } from 'lucide-react'
+import { Star, MapPin, Home as HomeIcon, BedDouble, Users, ShowerHead, Building, Sparkles, ShieldCheck, Lock, PhoneCall, Loader2 } from 'lucide-react'
 import COLOR from '../../../constants/color'
 import Header from '../../components/student/header'
 import Sidebar from '../../components/student/sidebar'
@@ -8,60 +8,8 @@ import ImageCarousel from '../../components/ImageCarousel'
 import carousel1 from '/images/c1.jpeg'
 import carousel2 from '/images/c2.jpeg'
 import carousel3 from '/images/c3.jpeg'
-const FEATURED_HOSTELS = [
-  {
-    id: '1',
-    name: 'Greenfield Hostel',
-    location: 'Near University of Ghana, Legon',
-    price: 850,
-    rating: 4.8,
-    reviews: 124,
-    tags: ['WiFi', 'Security', 'Water'],
-    badge: 'Top Rated',
-    badgeColor: '#10B981',
-    rooms: 3,
-    available: true,
-  },
-  {
-    id: '2',
-    name: 'Prime Lodge',
-    location: 'Madina, Accra',
-    price: 620,
-    rating: 4.5,
-    reviews: 87,
-    tags: ['WiFi', 'Gym', 'Laundry'],
-    badge: 'Popular',
-    badgeColor: COLOR.PRIMARY,
-    rooms: 5,
-    available: true,
-  },
-  {
-    id: '3',
-    name: 'Campus View Suites',
-    location: 'Ayeduase, Kumasi',
-    price: 1100,
-    rating: 4.9,
-    reviews: 212,
-    tags: ['WiFi', 'AC', 'Kitchen', 'Security'],
-    badge: 'Premium',
-    badgeColor: '#8B5CF6',
-    rooms: 2,
-    available: true,
-  },
-  {
-    id: '4',
-    name: 'Sunrise Apartments',
-    location: 'East Legon, Accra',
-    price: 780,
-    rating: 4.3,
-    reviews: 58,
-    tags: ['WiFi', 'Parking', 'Water'],
-    badge: '',
-    badgeColor: '',
-    rooms: 7,
-    available: true,
-  },
-]
+import { hostelService } from '../../../service/api'
+import { extractPaginatedData, mapHostelFromApi, type HostelCardData } from '../../../service/hostelUtils'
 
 const CATEGORIES = [
   { label: 'All', value: 'all', icon: <HomeIcon size={16} /> },
@@ -70,8 +18,6 @@ const CATEGORIES = [
   { label: 'Self-Contain', value: 'selfcontain', icon: <ShowerHead size={16} /> },
   { label: 'Studio', value: 'studio', icon: <Building size={16} /> },
 ]
-
-const CITIES = ['Accra', 'Kumasi', 'Tamale', 'Cape Coast', 'Takoradi']
 
 function StarRating({ value }: { value: number }) {
   return (
@@ -89,11 +35,11 @@ function StarRating({ value }: { value: number }) {
   )
 }
 
-function HostelCard({ hostel }: { hostel: typeof FEATURED_HOSTELS[0] }) {
+function HostelCard({ hostel }: { hostel: HostelCardData }) {
   const navigate = useNavigate()
   const colors = ['#FF400D', '#8B5CF6', '#10B981', '#F59E0B', '#3B82F6', '#EC4899']
-  const colorIdx = parseInt(hostel.id) % colors.length
-  const gradientColor = colors[colorIdx]
+  const colorIdx = parseInt(hostel.id, 10) % colors.length
+  const gradientColor = colors[Number.isNaN(colorIdx) ? 0 : colorIdx]
 
   return (
     <div
@@ -101,20 +47,23 @@ function HostelCard({ hostel }: { hostel: typeof FEATURED_HOSTELS[0] }) {
       onClick={() => navigate(`/hostel/${hostel.id}`)}
       id={`hostel-card-${hostel.id}`}
     >
-      {/* Image placeholder */}
       <div className="relative h-44 overflow-hidden" style={{ background: `linear-gradient(135deg, ${gradientColor}22, ${gradientColor}44)` }}>
-        <div className="absolute inset-0 flex items-center justify-center">
-          <div className="flex flex-col items-center gap-2">
-            <div className="flex h-16 w-16 items-center justify-center rounded-2xl text-gray-400" style={{ backgroundColor: `${gradientColor}20` }}>
-              <HomeIcon size={32} strokeWidth={1.5} />
+        {hostel.image ? (
+          <img src={hostel.image} alt={hostel.name} className="h-full w-full object-cover" />
+        ) : (
+          <div className="absolute inset-0 flex items-center justify-center">
+            <div className="flex flex-col items-center gap-2">
+              <div className="flex h-16 w-16 items-center justify-center rounded-2xl text-gray-400" style={{ backgroundColor: `${gradientColor}20` }}>
+                <HomeIcon size={32} strokeWidth={1.5} />
+              </div>
+              <span className="text-xs font-semibold text-gray-400">{hostel.rooms} rooms available</span>
             </div>
-            <span className="text-xs font-semibold text-gray-400">{hostel.rooms} rooms available</span>
           </div>
-        </div>
+        )}
         {hostel.badge && (
           <span
             className="absolute left-3 top-3 rounded-full px-2.5 py-0.5 text-xs font-bold text-white shadow-sm"
-            style={{ backgroundColor: hostel.badgeColor }}
+            style={{ backgroundColor: hostel.badgeColor ?? COLOR.PRIMARY }}
           >
             {hostel.badge}
           </span>
@@ -127,16 +76,17 @@ function HostelCard({ hostel }: { hostel: typeof FEATURED_HOSTELS[0] }) {
         </div>
       </div>
 
-      {/* Content */}
       <div className="p-4">
         <div className="flex items-start justify-between gap-2">
           <h3 className="font-bold text-gray-900 leading-tight group-hover:text-orange-600 transition-colors">
             {hostel.name}
           </h3>
-          <div className="flex shrink-0 items-center gap-1">
-            <StarRating value={hostel.rating} />
-            <span className="text-xs font-semibold text-gray-600">{hostel.rating}</span>
-          </div>
+          {hostel.rating > 0 && (
+            <div className="flex shrink-0 items-center gap-1">
+              <StarRating value={hostel.rating} />
+              <span className="text-xs font-semibold text-gray-600">{hostel.rating}</span>
+            </div>
+          )}
         </div>
 
         <p className="mt-1 flex items-center gap-1 text-xs text-gray-500">
@@ -144,13 +94,15 @@ function HostelCard({ hostel }: { hostel: typeof FEATURED_HOSTELS[0] }) {
           {hostel.location}
         </p>
 
-        <div className="mt-3 flex flex-wrap gap-1.5">
-          {hostel.tags.map(tag => (
-            <span key={tag} className="rounded-full border border-orange-100 bg-orange-50 px-2 py-0.5 text-xs font-medium text-orange-700">
-              {tag}
-            </span>
-          ))}
-        </div>
+        {hostel.tags.length > 0 && (
+          <div className="mt-3 flex flex-wrap gap-1.5">
+            {hostel.tags.slice(0, 3).map(tag => (
+              <span key={tag} className="rounded-full border border-orange-100 bg-orange-50 px-2 py-0.5 text-xs font-medium text-orange-700">
+                {tag}
+              </span>
+            ))}
+          </div>
+        )}
 
         <div className="mt-4 flex items-center justify-between">
           <span className="text-xs text-gray-400">{hostel.reviews} reviews</span>
@@ -173,6 +125,37 @@ function Home() {
   const [searchQuery, setSearchQuery] = useState('')
   const [selectedCity, setSelectedCity] = useState('')
   const navigate = useNavigate()
+
+  const [featuredHostels, setFeaturedHostels] = useState<HostelCardData[]>([])
+  const [cities, setCities] = useState<string[]>([])
+  const [isLoading, setIsLoading] = useState(true)
+  const [fetchError, setFetchError] = useState<string | null>(null)
+
+  useEffect(() => {
+    const fetchData = async () => {
+      try {
+        setIsLoading(true)
+        setFetchError(null)
+        const [hostelsRes, citiesRes] = await Promise.all([
+          hostelService.getPublicHostels(),
+          hostelService.getCities().catch(() => ({ data: { data: [] } })),
+        ])
+
+        const hostels = extractPaginatedData<Record<string, unknown>>(hostelsRes.data)
+        setFeaturedHostels(hostels.slice(0, 4).map(mapHostelFromApi))
+
+        const cityData = citiesRes.data?.data ?? citiesRes.data
+        const cityList = Array.isArray(cityData) ? cityData.map(String) : []
+        setCities(cityList)
+      } catch (err) {
+        console.error('Error fetching hostels:', err)
+        setFetchError('Unable to load hostels. Please try again later.')
+      } finally {
+        setIsLoading(false)
+      }
+    }
+    fetchData()
+  }, [])
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault()
@@ -209,12 +192,10 @@ function Home() {
         <Header onMenuToggle={() => setSidebarOpen(true)} />
         <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
 
-        {/* ─── Hero ─── */}
         <section
           className="relative overflow-hidden px-4 pb-16 pt-12 sm:px-6 lg:px-8"
           style={{ background: `linear-gradient(135deg, ${COLOR.SECONDARY} 0%, #ffffff 60%, ${COLOR.SECONDARY} 100%)` }}
         >
-          {/* Decorative bubbles */}
           <div className="bubble absolute -left-12 top-8 h-40 w-40 rounded-full opacity-30" style={{ backgroundColor: `${COLOR.PRIMARY}25` }} />
           <div className="bubble absolute -right-8 bottom-4 h-56 w-56 rounded-full opacity-20" style={{ backgroundColor: `${COLOR.PRIMARY}20`, animationDelay: '1.5s' }} />
           <div className="bubble absolute right-24 top-6 h-24 w-24 rounded-full opacity-25" style={{ backgroundColor: `${COLOR.PRIMARY}30`, animationDelay: '0.8s' }} />
@@ -225,7 +206,7 @@ function Home() {
                 className="mb-4 inline-flex items-center gap-2 rounded-full border px-4 py-1.5 text-xs font-bold"
                 style={{ borderColor: `${COLOR.PRIMARY}30`, backgroundColor: `${COLOR.PRIMARY}08`, color: COLOR.PRIMARY }}
               >
-                <Sparkles size={12} /> Trusted by 10,000+ students across Ghana
+                <Sparkles size={12} /> Trusted by students across Ghana
               </span>
               <h1 className="mt-4 text-4xl font-black leading-tight tracking-tight text-gray-900 sm:text-5xl lg:text-6xl">
                 Find Your{' '}
@@ -235,24 +216,11 @@ function Home() {
               <p className="mx-auto mt-4 max-w-xl text-base text-gray-600 sm:text-lg">
                 Browse verified hostels near your university. Compare prices, check amenities, and book securely — all in one place.
               </p>
-              {/* Image carousel */}
               <div className="mx-auto mt-8 max-w-4xl">
-                <ImageCarousel
-                  images={[
-                    // 'https://images.unsplash.com/photo-1560448204-e02f11c3d0e2?q=80&w=1400&auto=format&fit=crop&ixlib=rb-4.0.3&s=1',
-                    carousel1,
-                    // 'https://images.unsplash.com/photo-1505691723518-36a9b3f4ee57?q=80&w=1400&auto=format&fit=crop&ixlib=rb-4.0.3&s=2',
-                    carousel2,
-                    // 'https://images.unsplash.com/photo-1502672260266-1c1ef2d93688?q=80&w=1400&auto=format&fit=crop&ixlib=rb-4.0.3&s=3'
-                    carousel3,
-
-                  ]}
-                  interval={4500}
-                />
+                <ImageCarousel images={[carousel1, carousel2, carousel3]} interval={4500} />
               </div>
             </div>
 
-            {/* Search form */}
             <form
               onSubmit={handleSearch}
               className="hero-search mx-auto mt-8 max-w-2xl overflow-hidden rounded-2xl border border-white bg-white shadow-[0_8px_40px_rgba(255,64,13,0.12)]"
@@ -274,7 +242,7 @@ function Home() {
                   className="search-bar border-0 bg-transparent px-4 py-4 text-sm text-gray-600 focus:ring-0"
                 >
                   <option value="">All Cities</option>
-                  {CITIES.map(c => <option key={c} value={c}>{c}</option>)}
+                  {cities.map(c => <option key={c} value={c}>{c}</option>)}
                 </select>
                 <button
                   type="submit"
@@ -287,27 +255,27 @@ function Home() {
               </div>
             </form>
 
-            {/* Quick city tags */}
-            <div className="hero-cities mt-5 flex flex-wrap items-center justify-center gap-2">
-              <span className="text-xs text-gray-400 font-medium">Popular:</span>
-              {CITIES.map(city => (
-                <button
-                  key={city}
-                  id={`city-tag-${city.toLowerCase()}`}
-                  onClick={() => { setSelectedCity(city); navigate(`/browse?city=${city}`) }}
-                  className="rounded-full border border-gray-200 bg-white px-3 py-1 text-xs font-semibold text-gray-600 shadow-sm hover:border-orange-300 hover:text-orange-600 transition-colors"
-                >
-                  {city}
-                </button>
-              ))}
-            </div>
+            {cities.length > 0 && (
+              <div className="hero-cities mt-5 flex flex-wrap items-center justify-center gap-2">
+                <span className="text-xs text-gray-400 font-medium">Popular:</span>
+                {cities.slice(0, 5).map(city => (
+                  <button
+                    key={city}
+                    id={`city-tag-${city.toLowerCase().replace(/\s+/g, '-')}`}
+                    onClick={() => { setSelectedCity(city); navigate(`/browse?city=${encodeURIComponent(city)}`) }}
+                    className="rounded-full border border-gray-200 bg-white px-3 py-1 text-xs font-semibold text-gray-600 shadow-sm hover:border-orange-300 hover:text-orange-600 transition-colors"
+                  >
+                    {city}
+                  </button>
+                ))}
+              </div>
+            )}
 
-            {/* Stats */}
             <div className="stat-card mt-10 grid grid-cols-3 gap-4 sm:gap-6">
               {[
-                { label: 'Verified Hostels', value: '2,400+' },
-                { label: 'Happy Students', value: '10k+' },
-                { label: 'Cities Covered', value: '12' },
+                { label: 'Verified Hostels', value: featuredHostels.length > 0 ? `${featuredHostels.length}+` : '—' },
+                { label: 'Cities Covered', value: cities.length > 0 ? String(cities.length) : '—' },
+                { label: 'Secure Booking', value: '100%' },
               ].map(stat => (
                 <div key={stat.label} className="rounded-2xl border border-orange-100 bg-white/80 px-4 py-4 shadow-sm backdrop-blur-sm">
                   <p className="text-2xl font-black sm:text-3xl" style={{ color: COLOR.PRIMARY }}>{stat.value}</p>
@@ -318,7 +286,6 @@ function Home() {
           </div>
         </section>
 
-        {/* ─── Browse by Category ─── */}
         <section className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
           <h2 className="text-xl font-black text-gray-900">Browse by Room Type</h2>
           <div className="mt-4 flex gap-2 overflow-x-auto pb-2">
@@ -326,7 +293,10 @@ function Home() {
               <button
                 key={cat.value}
                 id={`category-${cat.value}`}
-                onClick={() => setActiveCategory(cat.value)}
+                onClick={() => {
+                  setActiveCategory(cat.value)
+                  if (cat.value !== 'all') navigate(`/browse?type=${cat.value}`)
+                }}
                 className="flex shrink-0 items-center gap-2 rounded-xl border px-4 py-2.5 text-sm font-semibold transition-all"
                 style={{
                   backgroundColor: activeCategory === cat.value ? COLOR.PRIMARY : 'white',
@@ -341,12 +311,11 @@ function Home() {
           </div>
         </section>
 
-        {/* ─── Featured Hostels ─── */}
         <section className="mx-auto max-w-7xl px-4 pb-12 sm:px-6 lg:px-8">
           <div className="mb-6 flex items-center justify-between">
             <div>
               <h2 className="text-xl font-black text-gray-900">Featured Hostels</h2>
-              <p className="text-sm text-gray-500 mt-1">Hand-picked, verified & highly rated</p>
+              <p className="text-sm text-gray-500 mt-1">Verified listings from our platform</p>
             </div>
             <button
               id="view-all-btn"
@@ -358,14 +327,28 @@ function Home() {
             </button>
           </div>
 
-          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-            {FEATURED_HOSTELS.map(hostel => (
-              <HostelCard key={hostel.id} hostel={hostel} />
-            ))}
-          </div>
+          {isLoading ? (
+            <div className="flex justify-center py-16">
+              <Loader2 className="h-10 w-10 animate-spin text-orange-500" />
+            </div>
+          ) : fetchError ? (
+            <div className="rounded-2xl border border-red-100 bg-red-50 p-8 text-center text-red-600">
+              {fetchError}
+            </div>
+          ) : featuredHostels.length === 0 ? (
+            <div className="rounded-2xl border border-gray-100 bg-white p-12 text-center">
+              <HomeIcon size={48} className="mx-auto text-gray-300" strokeWidth={1.5} />
+              <p className="mt-4 text-gray-600">No hostels available yet. Check back soon!</p>
+            </div>
+          ) : (
+            <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+              {featuredHostels.map(hostel => (
+                <HostelCard key={hostel.id} hostel={hostel} />
+              ))}
+            </div>
+          )}
         </section>
 
-        {/* ─── Why Krib Banner ─── */}
         <section
           className="mx-4 mb-12 overflow-hidden rounded-3xl px-8 py-10 sm:mx-6 lg:mx-8"
           style={{ background: `linear-gradient(135deg, ${COLOR.PRIMARY} 0%, #ff7043 100%)` }}
@@ -375,8 +358,8 @@ function Home() {
             <p className="mt-2 text-orange-100 text-sm">Everything you need to find and book the perfect student accommodation.</p>
             <div className="mt-8 grid gap-5 sm:grid-cols-3">
               {[
-                { icon: <ShieldCheck size={32} className="text-white" />, title: 'Verified Listings', desc: 'Every hostel is physically verified by our team before listing.' },
-                { icon: <Lock size={32} className="text-white" />, title: 'Secure Booking', desc: 'Pay safely and get instant confirmation with full protection.' },
+                { icon: <ShieldCheck size={32} className="text-white" />, title: 'Verified Listings', desc: 'Every hostel is verified before listing.' },
+                { icon: <Lock size={32} className="text-white" />, title: 'Secure Booking', desc: 'Pay safely via Paystack and get instant confirmation.' },
                 { icon: <PhoneCall size={32} className="text-white" />, title: '24/7 Support', desc: 'Our team is always on standby to help you with any issue.' },
               ].map(feat => (
                 <div key={feat.title} className="rounded-2xl bg-white/15 p-5 backdrop-blur-sm">
@@ -389,7 +372,6 @@ function Home() {
           </div>
         </section>
 
-        {/* ─── Footer ─── */}
         <footer className="border-t border-gray-100 bg-white px-4 py-6 text-center text-sm text-gray-400">
           © {new Date().getFullYear()} Krib · Find • Book • Move In
         </footer>

@@ -7,6 +7,7 @@ import Home from './pages/students/home'
 import BrowseResults from './pages/students/browseresults'
 import HostelDetails from './pages/students/hosteldetails'
 import Book from './pages/students/book'
+import PaymentCallback from './pages/students/payment-callback'
 import NotFound from './pages/notfound'
 
 function App() {
@@ -23,6 +24,7 @@ function App() {
       <Route path="/browse" element={<BrowseResults />} />
       <Route path="/hostel/:id" element={<HostelDetails />} />
       <Route path="/book/:id" element={<Book />} />
+      <Route path="/payment/callback" element={<PaymentCallback />} />
       <Route path="/bookings" element={<Profile />} />
 
       {/* 404 */}

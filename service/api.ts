@@ -43,50 +43,62 @@ export const authService = {
     password: string
     password_confirmation: string
     university?: string
-  }) => api.post('/auth/register', data),
+  }) => api.post('/api/auth/student/register', data),
 
   login: (data: { email: string; password: string }) =>
-    api.post('/auth/login', data),
+    api.post('/api/auth/student/login', data),
 
   logout: () => api.post('/api/student/logout'),
-
-  me: () => api.get('/auth/me'),
 }
 
 // ─── Hostels ──────────────────────────────────────────────────────────────
 
 export const hostelService = {
-  getAll: (params?: {
-    q?: string
+  getPublicHostels: (params?: {
     city?: string
     type?: string
-    min_price?: number
-    max_price?: number
-    sort?: string
-  }) => api.get('/hostels', { params }),
+  }) => api.get('/api/public/hostels', { params }),
 
-  getById: (id: string) => api.get(`/hostels/${id}`),
+  getPublicHostelById: (id: string) => api.get(`/api/public/hostels/${id}`),
+  
+  getPublicHostelReviews: (id: string) => api.get(`/api/public/hostels/${id}/reviews`),
+  
+  getCities: () => api.get('/api/public/cities'),
 
-  search: (query: string) => api.get('/hostels/search', { params: { q: query } }),
+  getStudentHostelById: (id: string) => api.get(`/api/student/hostels/${id}`),
+
+  getStudentHostelRooms: (id: string) => api.get(`/api/student/hostels/${id}/rooms`),
+  
+  getSavedHostels: () => api.get('/api/student/saved-hostels'),
+  
+  saveHostel: (hostelId: string) => api.post(`/api/student/saved-hostels/${hostelId}`),
+  
+  removeSavedHostel: (hostelId: string) => api.delete(`/api/student/saved-hostels/${hostelId}`),
 }
 
 // ─── Bookings ─────────────────────────────────────────────────────────────
 
 export const bookingService = {
   create: (data: {
-    hostel_id: string
-    duration: number
-    move_in_date: string
-    special_requests?: string
-    payment_method: string
-    payment_details: Record<string, string>
-  }) => api.post('/bookings', data),
+    room_id: string | number
+    check_in_date: string
+    check_out_date: string
+    notes?: string
+    payment_method?: string
+  }) => api.post('/api/student/bookings', data),
 
-  getMyBookings: () => api.get('/bookings/my'),
+  getMyBookings: () => api.get('/api/student/bookings'),
 
-  getById: (id: string) => api.get(`/bookings/${id}`),
+  getById: (id: string) => api.get(`/api/student/bookings/${id}`),
 
-  cancel: (id: string) => api.delete(`/bookings/${id}`),
+  cancel: (id: string, data?: { cancellation_reason?: string }) =>
+    api.put(`/api/student/bookings/${id}/cancel`, data),
+}
+
+// ─── Payments ─────────────────────────────────────────────────────────────
+
+export const paymentService = {
+  verify: (reference: string) => api.get(`/api/payments/verify/${reference}`),
 }
 
 // ─── Profile ──────────────────────────────────────────────────────────────

@@ -31,20 +31,10 @@ function Header({ onMenuToggle }: HeaderProps) {
   useEffect(() => {
     const loadUserProfile = async () => {
       try {
-        const [authResponse, profileResponse] = await Promise.allSettled([
-          authService.me(),
-          profileService.get(),
-        ])
+        const profileResponse = await profileService.get()
+        const profileUser = profileResponse.data?.data || profileResponse.data || null
 
-        const authUser = authResponse.status === 'fulfilled'
-          ? authResponse.value?.data?.data || authResponse.value?.data || null
-          : null
-
-        const profileUser = profileResponse.status === 'fulfilled'
-          ? profileResponse.value?.data?.data || profileResponse.value?.data || null
-          : null
-
-        const userData = profileUser || authUser || {}
+        const userData = profileUser || {}
         const displayName = String(userData.name ?? userData.full_name ?? userData.user?.name ?? 'Student')
         const displayEmail = String(userData.email ?? userData.email_address ?? userData.user?.email ?? 'student@krib.app')
         const displayImage = String(userData.profile_image ?? userData.avatar ?? userData.user?.profile_image ?? '')

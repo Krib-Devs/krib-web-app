@@ -1,22 +1,24 @@
 import { useEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useLocation } from 'react-router-dom'
 import { Check, Camera, User, Calendar, Lock, Pencil, MapPin, GraduationCap, Home as HomeIcon } from 'lucide-react'
 import COLOR from '../../../constants/color'
 import Header from '../../components/student/header'
 import Sidebar from '../../components/student/sidebar'
-import { profileService } from '../../../service/api'
-
-const MOCK_BOOKINGS = [
-  { id: 'B001', hostel: 'Greenfield Hostel', location: 'Near University of Ghana, Legon', status: 'active', price: 850, duration: '3 months', moveIn: '2025-08-01', moveOut: '2025-10-31' },
-  { id: 'B002', hostel: 'Prime Lodge', location: 'Madina, Accra', status: 'completed', price: 620, duration: '6 months', moveIn: '2025-01-01', moveOut: '2025-06-30' },
-  { id: 'B003', hostel: 'Campus View Suites', location: 'Ayeduase, Kumasi', status: 'pending', price: 1100, duration: '1 month', moveIn: '2025-09-01', moveOut: '2025-09-30' },
-]
+import { profileService, bookingService } from '../../../service/api'
+import { extractPaginatedData, mapBookingFromApi, formatMonthDuration, type BookingDisplay } from '../../../service/hostelUtils'
 
 const STATUS_CONFIG: Record<string, { label: string; color: string; bg: string }> = {
+  confirmed: { label: 'Confirmed', color: '#10B981', bg: '#ECFDF5' },
   active:    { label: 'Active',    color: '#10B981', bg: '#ECFDF5' },
   completed: { label: 'Completed', color: '#6B7280', bg: '#F3F4F6' },
   pending:   { label: 'Pending',   color: '#F59E0B', bg: '#FFFBEB' },
   cancelled: { label: 'Cancelled', color: '#EF4444', bg: '#FEF2F2' },
+}
+
+const PAYMENT_STATUS_CONFIG: Record<string, { label: string; color: string }> = {
+  paid:   { label: 'Paid',   color: '#10B981' },
+  unpaid: { label: 'Unpaid', color: '#F59E0B' },
+  failed: { label: 'Failed', color: '#EF4444' },
 }
 
 type ProfileFormState = {
@@ -30,8 +32,11 @@ type ProfileFormState = {
 
 function Profile() {
   const navigate = useNavigate()
+  const location = useLocation()
   const [sidebarOpen, setSidebarOpen] = useState(false)
-  const [activeTab, setActiveTab] = useState<'profile' | 'bookings' | 'security'>('profile')
+  const [activeTab, setActiveTab] = useState<'profile' | 'bookings' | 'security'>(
+    location.pathname === '/bookings' ? 'bookings' : 'profile'
+  )
   const [isEditing, setIsEditing] = useState(false)
   const [isSaving, setIsSaving] = useState(false)
   const [savedSuccess, setSavedSuccess] = useState(false)
@@ -56,7 +61,9 @@ function Profile() {
   })
 
   const [editData, setEditData] = useState<ProfileFormState>({ ...profile })
-  const [bookings, setBookings] = useState(MOCK_BOOKINGS)
+  const [bookings, setBookings] = useState<BookingDisplay[]>([])
+  const [isLoadingBookings, setIsLoadingBookings] = useState(false)
+  const [cancellingId, setCancellingId] = useState<string | null>(null)
 
   const normalizeProfile = (data: Record<string, unknown> | undefined): ProfileFormState => ({
     name: String(data?.name ?? data?.full_name ?? 'Student User'),
@@ -78,7 +85,6 @@ function Profile() {
         setProfile(normalizedProfile)
         setEditData(normalizedProfile)
         setStudentId(student?.id ?? student?.student_id ?? null)
-        setBookings(Array.isArray(student?.bookings) && student.bookings.length ? student.bookings : MOCK_BOOKINGS)
       } catch (error: unknown) {
         const axiosError = error as { response?: { data?: { message?: string } } }
         setProfileError(axiosError.response?.data?.message || 'Unable to load profile right now.')
@@ -89,6 +95,36 @@ function Profile() {
 
     fetchProfile()
   }, [])
+
+  useEffect(() => {
+    const fetchBookings = async () => {
+      try {
+        setIsLoadingBookings(true)
+        const res = await bookingService.getMyBookings()
+        const data = extractPaginatedData<Record<string, unknown>>(res.data)
+        setBookings(data.map(mapBookingFromApi))
+      } catch {
+        setBookings([])
+      } finally {
+        setIsLoadingBookings(false)
+      }
+    }
+    fetchBookings()
+  }, [])
+
+  const handleCancelBooking = async (bookingId: string) => {
+    if (!window.confirm('Are you sure you want to cancel this booking?')) return
+    try {
+      setCancellingId(bookingId)
+      await bookingService.cancel(bookingId)
+      setBookings(prev => prev.map(b => b.id === bookingId ? { ...b, status: 'cancelled' } : b))
+    } catch (error: unknown) {
+      const axiosError = error as { response?: { data?: { message?: string } } }
+      setProfileError(axiosError.response?.data?.message || 'Unable to cancel booking.')
+    } finally {
+      setCancellingId(null)
+    }
+  }
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
     const { name, value } = e.target
@@ -352,8 +388,21 @@ function Profile() {
                 </button>
               </div>
 
-              {bookings.map(booking => {
-                const config = STATUS_CONFIG[booking.status]
+              {isLoadingBookings ? (
+                <div className="rounded-2xl border border-gray-100 bg-white p-8 text-center text-sm text-gray-500">
+                  Loading bookings...
+                </div>
+              ) : bookings.length === 0 ? (
+                <div className="rounded-2xl border border-gray-100 bg-white p-8 text-center">
+                  <HomeIcon size={40} className="mx-auto text-gray-300" strokeWidth={1.5} />
+                  <p className="mt-3 text-gray-600">No bookings yet.</p>
+                  <button onClick={() => navigate('/browse')} className="mt-4 text-sm font-bold hover:underline" style={{ color: COLOR.PRIMARY }}>
+                    Browse hostels →
+                  </button>
+                </div>
+              ) : bookings.map(booking => {
+                const config = STATUS_CONFIG[booking.status] ?? STATUS_CONFIG.pending
+                const paymentConfig = PAYMENT_STATUS_CONFIG[booking.paymentStatus] ?? PAYMENT_STATUS_CONFIG.unpaid
                 return (
                   <div key={booking.id} className="overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-sm">
                     <div className="flex items-start justify-between p-5">
@@ -362,10 +411,13 @@ function Profile() {
                           <HomeIcon size={24} strokeWidth={1.5} />
                         </div>
                         <div>
-                          <div className="flex items-center gap-2">
+                          <div className="flex flex-wrap items-center gap-2">
                             <h3 className="font-bold text-gray-900">{booking.hostel}</h3>
                             <span className="rounded-full px-2.5 py-0.5 text-xs font-bold" style={{ backgroundColor: config.bg, color: config.color }}>
                               {config.label}
+                            </span>
+                            <span className="rounded-full px-2.5 py-0.5 text-xs font-bold border" style={{ color: paymentConfig.color, borderColor: paymentConfig.color }}>
+                              {paymentConfig.label}
                             </span>
                           </div>
                           <p className="mt-0.5 flex items-center gap-1 text-xs text-gray-500">
@@ -377,23 +429,34 @@ function Profile() {
                               <Calendar size={10} strokeWidth={2.5} />
                               {booking.moveIn} → {booking.moveOut}
                             </span>
-                            <span>· {booking.duration}</span>
+                            <span>· {formatMonthDuration(booking.moveIn, booking.moveOut)}</span>
+                            <span>· {booking.roomType}</span>
                           </div>
                         </div>
                       </div>
                       <div className="text-right shrink-0 ml-4">
                         <p className="text-base font-black" style={{ color: COLOR.PRIMARY }}>GH₵{booking.price.toLocaleString()}</p>
-                        <p className="text-xs text-gray-400">per month</p>
-                        <p className="mt-0.5 text-xs text-gray-400">Ref: {booking.id}</p>
+                        <p className="text-xs text-gray-400">total</p>
+                        <p className="mt-0.5 text-xs text-gray-400">Ref: {booking.bookingId}</p>
                       </div>
                     </div>
-                    {booking.status === 'active' && (
+                    {(booking.status === 'pending' || booking.status === 'confirmed') && (
                       <div className="flex gap-2 border-t border-gray-100 px-5 py-3">
-                        <button className="flex-1 rounded-xl border border-gray-200 py-2 text-xs font-semibold text-gray-600 hover:bg-gray-50 transition-colors">
-                          View Receipt
-                        </button>
-                        <button className="flex-1 rounded-xl py-2 text-xs font-semibold text-white transition-all hover:opacity-90" style={{ backgroundColor: COLOR.PRIMARY }}>
-                          Contact Caretaker
+                        {booking.paymentStatus === 'unpaid' && booking.status === 'pending' && (
+                          <button
+                            onClick={() => navigate('/bookings')}
+                            className="flex-1 rounded-xl py-2 text-xs font-semibold text-white transition-all hover:opacity-90"
+                            style={{ backgroundColor: COLOR.PRIMARY }}
+                          >
+                            Complete Payment
+                          </button>
+                        )}
+                        <button
+                          onClick={() => handleCancelBooking(booking.id)}
+                          disabled={cancellingId === booking.id}
+                          className="flex-1 rounded-xl border border-red-200 py-2 text-xs font-semibold text-red-600 hover:bg-red-50 transition-colors disabled:opacity-50"
+                        >
+                          {cancellingId === booking.id ? 'Cancelling...' : 'Cancel Booking'}
                         </button>
                       </div>
                     )}
