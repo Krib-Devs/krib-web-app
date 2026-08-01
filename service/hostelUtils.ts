@@ -10,6 +10,7 @@ export interface HostelCardData {
   type: string
   rooms: number
   available: boolean
+  availabilityLabel: string
   badge?: string
   badgeColor?: string
   image?: string
@@ -28,6 +29,8 @@ export interface BookingDisplay {
   id: string
   bookingId: string
   hostel: string
+  hostelId: string
+  roomId: string
   location: string
   status: string
   paymentStatus: string
@@ -85,8 +88,34 @@ export function mapHostelFromApi(h: Record<string, unknown>): HostelCardData {
   const city = String(h.city ?? '')
   const location = [area, city].filter(Boolean).join(', ') || String(h.location ?? h.address ?? 'Location unavailable')
 
-  const rooms = Number(h.available_rooms ?? h.rooms_available ?? h.total_available_beds ?? h.total_rooms ?? 0)
+  const rooms = Number(
+    h.available_rooms ??
+    h.rooms_available ??
+    h.total_available_beds ??
+    h.available_beds ??
+    h.beds_available ??
+    h.total_rooms ??
+    h.rooms_left ??
+    0,
+  )
   const price = Number(h.min_price ?? h.price ?? h.rent ?? h.price_per_month ?? 0)
+  const explicitAvailable = h.is_available ?? h.available ?? h.has_available_rooms
+  const parsedExplicitAvailable = typeof explicitAvailable === 'string'
+    ? explicitAvailable.toLowerCase() !== 'false'
+    : typeof explicitAvailable === 'boolean'
+      ? explicitAvailable
+      : undefined
+
+  const available = h.status !== 'suspended'
+    && h.is_available !== false
+    && h.available !== false
+    && (parsedExplicitAvailable ?? true)
+
+  const availabilityLabel = h.status === 'suspended'
+    ? 'Unavailable'
+    : available
+      ? 'Available'
+      : 'Fully Booked'
 
   return {
     id: String(h.id),
@@ -99,7 +128,8 @@ export function mapHostelFromApi(h: Record<string, unknown>): HostelCardData {
     tags,
     type: String(h.hostel_type ?? h.type ?? 'single'),
     rooms,
-    available: h.status !== 'suspended' && h.is_available !== false && rooms !== 0,
+    available,
+    availabilityLabel,
     badge: h.is_verified ? 'Verified' : undefined,
     badgeColor: h.is_verified ? '#10B981' : undefined,
     image: String(h.image ?? h.image_url ?? '') || undefined,
@@ -157,6 +187,8 @@ export function mapBookingFromApi(b: Record<string, unknown>): BookingDisplay {
     id: String(b.id),
     bookingId: String(b.booking_id ?? b.id),
     hostel: String(hostel.hostel_name ?? hostel.name ?? 'Unknown Hostel'),
+    hostelId: String(hostel.id ?? ''),
+    roomId: String(room.id ?? ''),
     location: [area, city].filter(Boolean).join(', ') || '—',
     status: String(b.status ?? 'pending'),
     paymentStatus: String(b.payment_status ?? 'unpaid'),

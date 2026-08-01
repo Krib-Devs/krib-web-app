@@ -30,16 +30,22 @@ function PaymentCallback() {
       try {
         const res = await paymentService.verify(reference)
         const data = res.data?.data ?? res.data
+        const responseMessage = String(res.data?.message ?? data?.message ?? '')
+        const statusValue = String(data?.status ?? data?.payment_status ?? data?.payment?.status ?? data?.payment?.payment_status ?? '').toLowerCase()
         sessionStorage.removeItem('krib_payment_reference')
         sessionStorage.removeItem('krib_pending_booking_id')
 
-        if (data?.status === 'success' || data?.payment_status === 'paid' || res.data?.message?.toLowerCase()?.includes('success')) {
+        if (
+          statusValue === 'success' ||
+          statusValue === 'paid' ||
+          responseMessage.toLowerCase().includes('success')
+        ) {
           setStatus('success')
-          setMessage(res.data?.message || 'Payment verified successfully. Your booking is being confirmed.')
-          setBookingRef(String(data?.booking_id ?? data?.reference ?? reference))
+          setMessage(responseMessage || 'Payment verified successfully. Your booking is being confirmed.')
+          setBookingRef(String(data?.booking_id ?? data?.booking?.booking_id ?? data?.reference ?? reference))
         } else {
           setStatus('failed')
-          setMessage(res.data?.message || 'Payment could not be verified. Please contact support if you were charged.')
+          setMessage(responseMessage || 'Payment could not be verified. Please contact support if you were charged.')
         }
       } catch (err: unknown) {
         sessionStorage.removeItem('krib_payment_reference')

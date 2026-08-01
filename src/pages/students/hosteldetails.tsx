@@ -80,18 +80,24 @@ function HostelDetails() {
         detail.reviewList = reviews
 
         const rooms = extractPaginatedData<Record<string, unknown>>(roomsRes.data)
-        if (rooms.length) {
-          const prices = rooms.map(r => Number(r.price_per_month ?? r.price ?? 0)).filter(p => p > 0)
-          if (prices.length) {
-            setMinRoomPrice(Math.min(...prices))
-            detail.rooms = rooms.reduce((sum, r) => sum + Number(r.available_beds ?? 1), 0)
-          }
+        const availableRoomCount = rooms.reduce((sum, r) => sum + Number(r.available_beds ?? 1), 0)
+        const roomPrices = rooms.map(r => Number(r.price_per_month ?? r.price ?? 0)).filter(p => p > 0)
+        const hasActiveRooms = rooms.some(r => Number(r.available_beds ?? 1) > 0)
+
+        if (roomPrices.length) {
+          const nextMinRoomPrice = Math.min(...roomPrices)
+          setMinRoomPrice(nextMinRoomPrice)
+          detail.price = nextMinRoomPrice
+          detail.rooms = availableRoomCount
+          detail.available = hasActiveRooms && detail.available
+        } else {
+          detail.rooms = availableRoomCount
+          detail.available = hasActiveRooms && detail.available
         }
 
         setHostel(detail)
-        if (detail.price === 0 && minRoomPrice === 0 && rooms.length) {
-          const prices = rooms.map(r => Number(r.price_per_month ?? r.price ?? 0)).filter(p => p > 0)
-          if (prices.length) setMinRoomPrice(Math.min(...prices))
+        if (detail.price === 0 && roomPrices.length) {
+          setMinRoomPrice(Math.min(...roomPrices))
         }
       } catch (err) {
         console.error('Error fetching hostel:', err)
@@ -418,7 +424,7 @@ function HostelDetails() {
                     className="mt-6 w-full rounded-2xl py-4 font-bold text-white shadow-lg transition-all hover:opacity-90 active:scale-95 disabled:opacity-60 disabled:cursor-not-allowed"
                     style={{ backgroundColor: COLOR.PRIMARY }}
                   >
-                    {hostel.available ? 'Book Now' : 'Fully Booked'}
+                    {hostel.available ? 'Book Now' : hostel.availabilityLabel}
                   </button>
 
                   {hostel.caretakerPhone && (

@@ -301,7 +301,7 @@ function BrowseResults() {
                       )}
                       {!hostel.available && (
                         <div className="absolute inset-0 flex items-center justify-center bg-black/40">
-                          <span className="rounded-full bg-white px-3 py-1 text-xs font-bold text-gray-700">Fully Booked</span>
+                          <span className="rounded-full bg-white px-3 py-1 text-xs font-bold text-gray-700">{hostel.availabilityLabel}</span>
                         </div>
                       )}
                       <div className="absolute bottom-3 right-3 rounded-full bg-white/90 px-2.5 py-1 shadow backdrop-blur-sm">
@@ -339,7 +339,7 @@ function BrowseResults() {
                           disabled={!hostel.available}
                           onClick={e => { e.stopPropagation(); if (hostel.available) navigate(`/hostel/${hostel.id}`) }}
                         >
-                          {hostel.available ? 'View' : 'Full'}
+                          {hostel.available ? 'View' : hostel.availabilityLabel}
                         </button>
                       </div>
                     </div>

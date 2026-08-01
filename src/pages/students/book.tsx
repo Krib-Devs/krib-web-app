@@ -3,7 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom'
 import { ChevronLeft, Check, MapPin, Smartphone, CreditCard, Info, Home as HomeIcon, Loader2 } from 'lucide-react'
 import COLOR from '../../../constants/color'
 import { bookingService, hostelService } from '../../../service/api'
-import { extractPaginatedData, mapHostelFromApi } from '../../../service/hostelUtils'
+import { extractPaginatedData, mapHostelDetailFromApi, type HostelDetailData } from '../../../service/hostelUtils'
 import Header from '../../components/student/header'
 import Sidebar from '../../components/student/sidebar'
 
@@ -24,7 +24,7 @@ function Book() {
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  const [hostel, setHostel] = useState<{ name: string; location: string; type: string } | null>(null)
+  const [hostel, setHostel] = useState<HostelDetailData | null>(null)
   const [rooms, setRooms] = useState<Array<{ id: number | string; room_type?: string; name?: string; price_per_month?: number; price?: number; available_beds?: number }>>([])
   const [isFetchingHostel, setIsFetchingHostel] = useState(true)
 
@@ -51,18 +51,23 @@ function Book() {
       if (!id) return
       try {
         setIsFetchingHostel(true)
+        const token = localStorage.getItem('krib_token')
+        const hostelPromise = token
+          ? hostelService.getStudentHostelById(id).catch(() => hostelService.getPublicHostelById(id))
+          : hostelService.getPublicHostelById(id)
+
         const [hostelRes, roomsRes] = await Promise.all([
-          hostelService.getPublicHostelById(id),
-          hostelService.getStudentHostelRooms(id),
+          hostelPromise,
+          hostelService.getStudentHostelRooms(id).catch(() => ({ data: { data: [] } })),
         ])
 
         const data = hostelRes.data?.data ?? hostelRes.data
         if (data?.id) {
-          const mapped = mapHostelFromApi(data as Record<string, unknown>)
-          setHostel({ name: mapped.name, location: mapped.location, type: mapped.type })
+          const mapped = mapHostelDetailFromApi(data as Record<string, unknown>)
+          setHostel(mapped)
 
           const roomsData = extractPaginatedData<Record<string, unknown>>(roomsRes.data)
-          const availableRooms = roomsData.filter(r => Number(r.available_beds ?? 1) > 0)
+          const availableRooms = roomsData.filter(r => Number(r.available_beds ?? r.beds_available ?? 0) > 0)
           setRooms(availableRooms as typeof rooms)
           if (availableRooms.length > 0) {
             setBookingData(prev => ({ ...prev, roomId: String(availableRooms[0].id) }))
@@ -145,7 +150,7 @@ function Book() {
       const reference = payload?.reference
 
       if (reference) {
-        sessionStorage.setItem('krib_payment_reference', reference)
+        sessionStorage.setItem('krib_payment_reference', String(reference))
       }
       if (payload?.id) {
         sessionStorage.setItem('krib_pending_booking_id', String(payload.id))

@@ -126,6 +126,37 @@ function Profile() {
     }
   }
 
+  const handleCompletePayment = async (bookingId: string, hostelId?: string) => {
+    try {
+      setProfileError(null)
+      const res = await bookingService.getById(bookingId)
+      const payload = res.data?.data ?? res.data
+      const payments = Array.isArray(payload?.payments) ? payload.payments : []
+      const latestPayment = payments[0] as Record<string, unknown> | undefined
+      const authorizationUrl = String(latestPayment?.authorization_url ?? latestPayment?.authorizationUrl ?? latestPayment?.url ?? '')
+      const reference = String(latestPayment?.reference ?? payload?.reference ?? '')
+
+      if (reference) {
+        sessionStorage.setItem('krib_payment_reference', reference)
+      }
+
+      if (authorizationUrl) {
+        window.location.href = authorizationUrl
+        return
+      }
+
+      if (hostelId) {
+        navigate(`/book/${hostelId}`)
+        return
+      }
+
+      navigate('/browse')
+    } catch (error: unknown) {
+      const axiosError = error as { response?: { data?: { message?: string } } }
+      setProfileError(axiosError.response?.data?.message || 'Unable to continue payment right now.')
+    }
+  }
+
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
     const { name, value } = e.target
     setEditData(prev => ({ ...prev, [name]: value }))
@@ -444,7 +475,7 @@ function Profile() {
                       <div className="flex gap-2 border-t border-gray-100 px-5 py-3">
                         {booking.paymentStatus === 'unpaid' && booking.status === 'pending' && (
                           <button
-                            onClick={() => navigate('/bookings')}
+                            onClick={() => handleCompletePayment(booking.id, booking.hostelId || undefined)}
                             className="flex-1 rounded-xl py-2 text-xs font-semibold text-white transition-all hover:opacity-90"
                             style={{ backgroundColor: COLOR.PRIMARY }}
                           >
